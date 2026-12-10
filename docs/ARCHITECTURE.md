@@ -6,13 +6,14 @@ Twig is a native macOS 14+ menu bar utility built with Swift 6, SwiftUI, and a n
 
 | Target / component | Responsibility |
 | --- | --- |
-| `TwigCore/Discovery` | Discover existing Codex checkouts, parse live Git metadata, estimate recent activity, cache project inference in a scanner actor. |
+| `TwigCore/Discovery` | Discover existing Codex, Claude Code, Grok Build, Devin Desktop, Antigravity, Conductor, T3 Code, OpenCode, registered linked, and explicitly added checkouts; parse live Git metadata, estimate recent activity, cache project inference in a scanner actor. |
 | `TwigSync` | FSEvents lifecycle, directory-event routing, and pending refresh state independent of views. |
 | `TwigCore/Detection` | Scan project structure and bounded snippets; return ranked editor/target candidates with reasons. |
 | `TwigCore/Launching` | Identify installed app bundles and resolve launch policy without launching anything. |
 | `TwigCore/Preferences` | Versioned preferences, canonical worktree keys, atomic JSON persistence. |
 | `TwigCore/Presentation/WorktreePresentation.swift` | Project-type and successful-open-age descriptions derived from existing detection and preferences. |
-| `TwigCore/Git/GitStatusReader.swift`, `GitStatusParser.swift`, `BoundedGitProcess.swift` | Bounded local read-only Git status, parsed independently of discovery. |
+| `TwigCore/Git/GitStatusReader.swift`, `GitStatusParser.swift`, `BoundedGitProcess.swift` | Bounded local read-only Git status and merged-branch verdicts, parsed independently of discovery. |
+| `TwigCore/Git/WorktreeRemover.swift`, `Twig/Stores/WorktreeCleanup.swift` | Deletion eligibility and confirmed `git worktree remove` of merged linked worktrees. |
 | `Twig/Services/WorktreeGitStatusStore.swift` | Observable status cache, bounded parallel reads, event invalidation, and visibility cancellation. |
 | `Twig` | Menu bar, search, worktree actions, detection details, settings, observable state, and `NSWorkspace` integration. |
 | `TwigInspect` | Read-only JSON diagnostics using the same core discovery, detection, and launch resolution. Never opens an editor or saves settings. |
@@ -21,7 +22,7 @@ Twig is a native macOS 14+ menu bar utility built with Swift 6, SwiftUI, and a n
 
 ```mermaid
 flowchart LR
-    Files[Codex folders + Git metadata] --> Discovery[WorktreeDiscoverer]
+    Files[Agent folders + Git metadata] --> Discovery[WorktreeDiscoverer]
     Discovery --> Scanner[WorktreeScanner actor]
     Projects[Project files] --> Detection[ProjectDetector]
     Detection --> Scanner
@@ -37,7 +38,9 @@ flowchart LR
 
 The GUI chooses Codex home from its saved setting, then `CODEX_HOME`, then `~/.codex`. `TwigInspect --codex-home PATH` takes precedence over those defaults.
 
-`WorktreeDiscoverer.discover(in:)` returns `WorktreeDiscoveryResult(worktrees:warnings:)`. The supported layout is `<codexHome>/worktrees/<identifier>/<repository>`, with a compatibility path for checkouts directly under `worktrees/<identifier>`. This is a local filesystem convention, not a public Codex API. Other layouts and arbitrary Git repositories are not automatically searched.
+`WorktreeDiscoverer.discover(in:)` returns `WorktreeDiscoveryResult(worktrees:warnings:)`. The supported layout is `<codexHome>/worktrees/<identifier>/<repository>`, with a compatibility path for checkouts directly under `worktrees/<identifier>`. This is a local filesystem convention, not a public Codex API.
+
+`WorktreeCatalog.discover(codexHome:repositoryRoots:options:)` adds the other agent sources described in [agent worktrees and cleanup](features/agent-worktrees-and-cleanup.md). These are Claude Code worktrees under repositories decoded from `~/.claude/projects` folder names, the Grok Build, Devin Desktop, Antigravity, Conductor, T3 Code and OpenCode folders, and explicit repository roots. Every linked worktree registered in a discovered repository's Git metadata is added too. Each `Worktree` carries a `WorktreeSource`, chosen by the location that contains it. Sources can be disabled in preferences. The catalog also returns the folders to watch, with a maximum event depth for each. None of these sources are public APIs, and arbitrary folders are not searched.
 
 A `Worktree` carries its canonical folder path as a stable ID, repository folder name, branch, optional HEAD revision, activity date, and resolved Git administrative/common directories for watching. Branch changes do not change the ID. Discovery accepts Git pointer files or `.git` directories, reads the current `HEAD`, follows safe symbolic refs, and checks loose or packed refs. Detached HEAD is represented by a nil branch; unborn branches may have a name but no revision. Reciprocal Git pointers, when present, must refer back to the checkout. Invalid or missing metadata produces a warning instead of stopping the whole scan.
 
@@ -114,22 +117,24 @@ Worktree details are included in v0.2 build 3. Automated and native preview chec
 
 `GitStatusReader` in `Sources/TwigCore/Git/GitStatusReader.swift` obtains changed-file and conflict counts plus ahead/behind counts against the locally known upstream. `GitStatusParser.swift` interprets the machine-readable output; `BoundedGitProcess.swift` owns process execution and its limits. These reads use local Git with argument arrays, never a shell or fetch. The default aggregate budget is two seconds and 1 MiB of command output per checkout read, including configuration, tracked-file, attribute, and status commands. Positive finite timeout overrides are accepted only up to 60 seconds. Errors, cancellation, unsupported filtered-file comparisons, and budget exhaustion produce unavailable status, not a zero-change result.
 
+For clean, unlocked linked worktrees, the same reader asks whether HEAD is contained in an integration branch (`origin/HEAD`, `main`, `master`, `origin/main`, `origin/master`), or whether a squash merge left no file differences. Freshly created branches with a single reflog entry are excluded. Verdicts are cached by checkout, HEAD and integration refs. Removal re-reads status, then runs `git worktree remove` without `--force` and with hooks disabled, keeping the branch.
+
 Status inspection disables repository filter commands, hooks, filesystem-monitor commands, optional locks, and transports, and does not execute project code. Tracked filter attributes that would affect comparison make status unavailable; unused filter configuration alone does not. Nested submodule uncommitted/untracked contents are excluded; a changed gitlink commit still counts. Ahead/behind values describe existing local refs and can be stale relative to a remote until another tool fetches.
 
-`Sources/Twig/Services/WorktreeGitStatusStore.swift` owns status results separately from discovery and editor inference, so status does not block the worktree list. It schedules at most four checkout reads concurrently, caches results by canonical checkout ID, invalidates them on relevant filesystem/Git changes, and drops obsolete in-flight results. When all Twig views are hidden, active work is cancelled and pending changes are retained for the next presentation. There is no idle polling timer. Manual refresh remains available; unavailable results are retried when Twig is presented again.
+`Sources/Twig/Services/WorktreeGitStatusStore.swift` owns status results separately from discovery and editor inference, so status does not block the worktree list. It schedules `min(8, max(4, cores / 2))` checkout reads concurrently in display order, caches results by canonical checkout ID, invalidates them on relevant filesystem/Git changes, and drops obsolete in-flight results. When all Twig views are hidden, active work is cancelled and pending changes are retained for the next presentation. There is no idle polling timer. Manual refresh remains available; unavailable results are retried when Twig is presented again.
 
 Status invalidation includes Git exclude and attribute metadata, scopes known linked-worktree index events to the relevant checkout, and conservatively refreshes after `MustScanSubDirs` or ancestor notifications. These paths have automated routing coverage; the verification record distinguishes the native checks performed from fixture coverage.
 
 ## Privacy and extension boundaries
 
-The app reads local project structure, selected small source/configuration snippets, Git metadata, installed app metadata, and its own preferences. It does not read Codex conversations, session logs, credentials, or Git commit messages. Discovery and inspection do not modify worktrees. Opening an IDE is an explicit user action; the receiving IDE controls its own project-loading behavior.
+The app reads local project structure, selected small source/configuration snippets, Git metadata, installed app metadata, and its own preferences. It does not read agent conversations, session logs, credentials, or Git commit messages. Discovery and inspection do not modify worktrees; only a confirmed deletion removes one. Opening an IDE is an explicit user action; the receiving IDE controls its own project-loading behavior.
 
 Extend the current layers rather than adding project rules to views:
 
 - Add an editor's stable identifier and bundle IDs to the catalog, then add evidence rules and fixture coverage. Keep unavailable-editor behavior in launch policy.
 - Add project formats in the detector, preserving bounded reads, reasons, deterministic ranking, and target containment.
 - Add future actions through an action model and the platform service boundary; keep scanning side-effect free.
-- Introduce a discovery-source protocol when supporting additional roots or non-Codex worktrees. The current discoverer is intentionally concrete.
+- Add a new agent's worktree folder to `WorktreeSource` and `WorktreeLocations.layoutRoots`, with a fixture in `AgentWorktreeDiscoveryTests`. Introduce a discovery-source protocol only if a source needs more than a folder layout.
 - Extend event routing or scan caching while preserving hidden-state coalescing, a manual full refresh, and the same core result types.
 - Migrate preference schema explicitly before introducing repository-wide rules or custom applications.
 

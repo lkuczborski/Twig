@@ -3,6 +3,7 @@ import TwigCore
 
 struct WorktreeDetailView: View {
     @Bindable var store: TwigStore
+    @State private var confirmDeletion = false
 
     var body: some View {
         Group {
@@ -17,12 +18,20 @@ struct WorktreeDetailView: View {
                             Text(item.worktree.branch ?? "Detached HEAD · \(item.worktree.headRevision ?? "Unknown commit")")
                                 .font(.body.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                             Text(item.worktree.folder.path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                            if let name = item.worktree.source.badge {
+                                HStack(spacing: 5) {
+                                    WorktreeSourceIcon(source: item.worktree.source,
+                                                       image: store.sourceIcon(for: item.worktree.source), size: 16)
+                                        .accessibilityHidden(true)
+                                    Text("Created by \(name)")
+                                }.font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                         WorktreeOrganizationControls(item: item, store: store)
                         GroupBox("Worktree activity") {
                             let projectType = WorktreePresentation.projectType(detection: item.detection,
                                                                                resolution: store.resolution(for: item))
-                            let opened = store.preferences.lastOpenedDate(for: item.worktree.folder)
+                            let opened = store.lastOpened(item)
                             let git = WorktreeGitSummary(store.gitStatus(for: item))
                             VStack(alignment: .leading, spacing: 8) {
                                 if let projectType { LabeledContent("Project", value: projectType) }
@@ -33,6 +42,27 @@ struct WorktreeDetailView: View {
                                     .foregroundStyle(git.hasConflicts ? Color.red : Color.secondary)
                                     .textSelection(.enabled)
                             }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
+                        }
+                        GroupBox("Cleanup") {
+                            let eligibility = store.deletionEligibility(item)
+                            HStack(alignment: .top) {
+                                Label(eligibility.explanation, systemImage: eligibility.isSafe ? "checkmark.circle.fill" : "info.circle")
+                                    .font(.callout)
+                                    .foregroundStyle(eligibility.isSafe ? Color.primary : Color.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer()
+                                Button("Delete Worktree…", role: .destructive) { confirmDeletion = true }
+                                    .disabled(!eligibility.isSafe || store.deletion?.isRunning == true)
+                            }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
+                        }
+                        .confirmationDialog("Delete “\(store.displayTitle(for: item))”?", isPresented: $confirmDeletion) {
+                            Button("Delete Worktree", role: .destructive) {
+                                store.requestDeletion([item])
+                                Task { await store.confirmDeletion() }
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("The folder and any ignored files, such as build output, are removed. \(item.worktree.branch.map { "Branch “\($0)” stays in the repository." } ?? "Its commits stay in the repository.") Git rechecks for changes first.")
                         }
                         GroupBox("Click to open") {
                             VStack(alignment: .leading, spacing: 8) {

@@ -2,6 +2,7 @@ import Foundation
 
 /// Stable persistence identifiers; application bundle identifiers are deliberately separate.
 public enum IDEID: String, Codable, CaseIterable, Sendable {
+    /// `cursor` is Grok Build and `windsurf` is Devin Desktop; their saved identifiers predate the renames.
     case xcode, vscode, cursor, windsurf, zed, sublime
     case intellij, androidStudio, pycharm, webstorm, phpstorm, rubymine
     case goland, clion, rider, rustrover, fleet, nova, rstudio
@@ -10,8 +11,8 @@ public enum IDEID: String, Codable, CaseIterable, Sendable {
         switch self {
         case .xcode: "Xcode"
         case .vscode: "Visual Studio Code"
-        case .cursor: "Cursor"
-        case .windsurf: "Windsurf"
+        case .cursor: "Grok Build"
+        case .windsurf: "Devin Desktop"
         case .zed: "Zed"
         case .sublime: "Sublime Text"
         case .intellij: "IntelliJ IDEA"

@@ -20,12 +20,15 @@ public struct TwigPreferences: Codable, Equatable, Sendable {
     public var worktreeLabels: [String: String]
     public var sortOrder: WorktreeSortOrder
     public var globalShortcut: GlobalShortcut?
+    /// Automatic discovery sources the person switched off. Everything else is on.
+    public var disabledWorktreeSources: Set<WorktreeSource>
 
     public init(codexHome: String? = nil, fallbackIDE: IDEID? = nil,
                 overrides: [String: WorktreeOverride] = [:], lastOpened: [String: Date] = [:],
                 pinnedWorktrees: Set<String> = [], worktreeLabels: [String: String] = [:],
                 sortOrder: WorktreeSortOrder = .activity, repositoryEditors: [String: IDEID] = [:],
-                hasCompletedWelcome: Bool = false, globalShortcut: GlobalShortcut? = .default, repositoryRoots: [String] = []) {
+                hasCompletedWelcome: Bool = false, globalShortcut: GlobalShortcut? = .default, repositoryRoots: [String] = [],
+                disabledWorktreeSources: Set<WorktreeSource> = []) {
         self.codexHome = codexHome
         self.repositoryRoots = repositoryRoots
         self.fallbackIDE = fallbackIDE
@@ -37,7 +40,14 @@ public struct TwigPreferences: Codable, Equatable, Sendable {
         self.worktreeLabels = worktreeLabels
         self.sortOrder = sortOrder
         self.globalShortcut = globalShortcut
+        self.disabledWorktreeSources = disabledWorktreeSources
     }
+
+    // Key-based lookups take an already canonical checkout ID, such as `Worktree.id`,
+    // and avoid resolving symbolic links again on every list render.
+    public func label(forKey key: String) -> String? { worktreeLabels[key] }
+    public func isPinned(key: String) -> Bool { pinnedWorktrees.contains(key) }
+    public func lastOpenedDate(forKey key: String) -> Date? { lastOpened[key] }
 
     public func overrideForWorktree(_ folder: URL) -> WorktreeOverride? {
         overrides[WorktreePath.key(for: folder)]
@@ -92,7 +102,7 @@ public struct TwigPreferences: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, codexHome, fallbackIDE, overrides, lastOpened, repositoryRoots
         case hasCompletedWelcome, repositoryEditors, globalShortcut
-        case pinnedWorktrees, worktreeLabels, sortOrder, groupByRepository
+        case pinnedWorktrees, worktreeLabels, sortOrder, groupByRepository, disabledWorktreeSources
     }
 
     public init(from decoder: Decoder) throws {
@@ -112,6 +122,9 @@ public struct TwigPreferences: Codable, Equatable, Sendable {
         worktreeLabels = try container.decodeIfPresent([String: String].self, forKey: .worktreeLabels) ?? [:]
         globalShortcut = container.contains(.globalShortcut)
             ? try container.decodeIfPresent(GlobalShortcut.self, forKey: .globalShortcut) : .default
+        // Unknown future sources are ignored rather than invalidating the file.
+        disabledWorktreeSources = Set((try container.decodeIfPresent([String].self, forKey: .disabledWorktreeSources) ?? [])
+            .compactMap(WorktreeSource.init(rawValue:)))
         if let rawSortOrder = try container.decodeIfPresent(String.self, forKey: .sortOrder) {
             // An unfamiliar future order should not discard otherwise valid preferences.
             sortOrder = WorktreeSortOrder(rawValue: rawSortOrder) ?? .activity
@@ -137,5 +150,6 @@ public struct TwigPreferences: Codable, Equatable, Sendable {
         // Keep the closest available behavior when these preferences are read by v0.2.
         try container.encode(sortOrder == .project, forKey: .groupByRepository)
         try container.encode(globalShortcut, forKey: .globalShortcut)
+        try container.encode(disabledWorktreeSources.map(\.rawValue).sorted(), forKey: .disabledWorktreeSources)
     }
 }

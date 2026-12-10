@@ -34,7 +34,7 @@ struct WorktreePresentationTests {
     }
 
     @Test func genericAndEditorOnlyDescriptionsAreOmitted() {
-        for kind in ["Folder", "Cursor folder", "PyCharm project", "JetBrains project"] {
+        for kind in ["Folder", "Grok Build folder", "PyCharm project", "JetBrains project"] {
             let editor = candidate(kind, target: folder, confidence: kind == "Folder" ? 10 : 97)
             #expect(WorktreePresentation.projectType(detection: detection([editor]),
                                                     resolution: resolution(target: folder, candidate: editor)) == nil)

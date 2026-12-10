@@ -14,6 +14,7 @@ private struct Inspection: Encodable {
 private struct InspectedWorktree: Encodable {
     let folder: String
     let repository: String
+    let source: String
     let branch: String?
     let headRevision: String?
     let lastActivity: Date
@@ -79,7 +80,8 @@ private func inspect() throws {
     installed.formUnion(InstalledApplicationScanner().scan(in: InstalledApplicationScanner.standardDirectories).keys)
     let discovery = WorktreeCatalog().discover(codexHome: home, repositoryRoots: preferences.repositoryRoots.map {
         URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true)
-    })
+    }, options: .automatic(home: FileManager.default.homeDirectoryForCurrentUser, environment: ProcessInfo.processInfo.environment,
+                           disabled: preferences.disabledWorktreeSources))
     warnings += discovery.warnings
     let detector = ProjectDetector()
     let rows = discovery.worktrees.map { worktree in
@@ -97,7 +99,8 @@ private func inspect() throws {
         case .missingApp(let ide): editor = ide.displayName; missing = true
         }
         return InspectedWorktree(
-            folder: worktree.folder.path, repository: worktree.repositoryName, branch: worktree.branch,
+            folder: worktree.folder.path, repository: worktree.repositoryName,
+            source: worktree.source.displayName, branch: worktree.branch,
             headRevision: worktree.headRevision, lastActivity: worktree.lastActivity,
             selected: InspectedLaunch(editor: editor, target: resolution.target.path, reason: resolution.reason,
                                       isOverride: resolution.isOverride, missingApplication: missing),

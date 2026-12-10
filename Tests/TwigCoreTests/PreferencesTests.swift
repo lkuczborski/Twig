@@ -24,6 +24,18 @@ final class PreferencesTests {
     }
 
     @Test
+    func testDisabledSourcesRoundTripAndUnknownSourcesAreIgnored() throws {
+        var preferences = TwigPreferences()
+        preferences.disabledWorktreeSources = [.grokBuild, .git]
+        let data = try JSONEncoder().encode(preferences)
+        #expect(try JSONDecoder().decode(TwigPreferences.self, from: data).disabledWorktreeSources == [.grokBuild, .git])
+        let future = Data(#"{"schemaVersion":1,"disabledWorktreeSources":["devin","someFutureAgent"]}"#.utf8)
+        #expect(try JSONDecoder().decode(TwigPreferences.self, from: future).disabledWorktreeSources == [.devin])
+        let legacy = Data(#"{"schemaVersion":1}"#.utf8)
+        #expect(try JSONDecoder().decode(TwigPreferences.self, from: legacy).disabledWorktreeSources.isEmpty)
+    }
+
+    @Test
     func testEquivalentPathsShareOverrideAndRecentTime() throws {
         try withStore { _, root in
             let folder = root.appendingPathComponent("worktree", isDirectory: true)

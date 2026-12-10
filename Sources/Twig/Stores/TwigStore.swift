@@ -6,16 +6,21 @@ import TwigSync
 @MainActor
 @Observable
 final class TwigStore {
-    private(set) var items: [ScannedWorktree] = []
-    private(set) var preferences = TwigPreferences()
-    private(set) var installed: Set<IDEID> = []
+    private(set) var items: [ScannedWorktree] = [] { didSet { itemsRevision &+= 1 } }
+    private(set) var preferences = TwigPreferences() { didSet { preferencesRevision &+= 1 } }
+    private(set) var installed: Set<IDEID> = [] { didSet { installedRevision &+= 1 } }
     private(set) var isRefreshing = false
     private(set) var openingID: String?
     private(set) var lastRefreshed: Date?
     private var activityGroupingDate = Date()
     private(set) var warnings: [String] = []
     private(set) var repositoryStatuses: [RepositoryRootStatus] = []
+    @ObservationIgnored private var discoveryRoots: [DiscoveryRoot] = []
     private(set) var isAddingRepository = false
+    /// Show every worktree, or only merged ones that can be removed safely.
+    var listFilter: WorktreeListFilter = .all
+    /// A deletion waiting for confirmation in the menu, or running.
+    private(set) var deletion: WorktreeDeletion?
     private(set) var preferencesNeedRecovery = false
     var errorMessage: String?
     var selectedID: String?
@@ -28,6 +33,7 @@ final class TwigStore {
     @ObservationIgnored private let gitStatusStore = WorktreeGitStatusStore()
     private var editorIcons: [IDEID: NSImage] = [:]
     private var finderIcon: NSImage?
+    @ObservationIgnored private let sourceIcons = WorktreeSourceIcons()
     private let persistence: FilePreferencesStore
     @ObservationIgnored private var syncState = RefreshState()
     @ObservationIgnored private let watcher = FileEventWatcher()
@@ -40,6 +46,12 @@ final class TwigStore {
     @ObservationIgnored private var hasApplicationCatalog = false
     @ObservationIgnored private var refreshWaiters: [CheckedContinuation<Void, Never>] = []
     private(set) var isWatching = false
+    // Derived lists are rebuilt only when an input changes, not on every view access.
+    @ObservationIgnored private var itemsRevision = 0
+    @ObservationIgnored private var preferencesRevision = 0
+    @ObservationIgnored private var installedRevision = 0
+    @ObservationIgnored private var derivedCache: (key: DerivedKey, value: DerivedLists)?
+    @ObservationIgnored private var resolutionCache: (key: [Int], value: [String: LaunchResolution]) = ([], [:])
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -75,11 +87,16 @@ final class TwigStore {
         return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL
     }
 
-    var sortedItems: [ScannedWorktree] {
-        items.sorted {
-            let left = activityDate(for: $0), right = activityDate(for: $1)
-            return left == right ? $0.id < $1.id : left > right
-        }
+    var sortedItems: [ScannedWorktree] { derived.sorted }
+    /// Every automatic source except those switched off in Settings. Demo builds
+    /// root discovery in their fixture folder so real agent checkouts stay out.
+    var discoveryOptions: WorktreeDiscoveryOptions {
+        var home = FileManager.default.homeDirectoryForCurrentUser
+        var environment = ProcessInfo.processInfo.environment
+#if TWIG_PREVIEW
+        if let demo = PreviewEnvironment.preferencesURL?.deletingLastPathComponent() { home = demo; environment = [:] }
+#endif
+        return .automatic(home: home, environment: environment, disabled: preferences.disabledWorktreeSources)
     }
 
     var repositoryRoots: [URL] {
@@ -89,16 +106,7 @@ final class TwigStore {
         }.filter { seen.insert($0.path).inserted }
     }
 
-    var filteredItems: [ScannedWorktree] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return sortedItems }
-        return sortedItems.enumerated().compactMap { index, item -> (ScannedWorktree, Int, Int)? in
-            guard let score = WorktreeSearch.score(query: query, fields: [label(for: item) ?? "", item.worktree.repositoryName,
-                item.worktree.branch ?? "detached", editorName(for: item)],
-                literalFields: [item.worktree.folder.path]) else { return nil }
-            return (item, score, index)
-        }.sorted { $0.1 == $1.1 ? $0.2 < $1.2 : $0.1 > $1.1 }.map { $0.0 }
-    }
+    var filteredItems: [ScannedWorktree] { derived.filtered }
 
     var isSearching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -132,39 +140,82 @@ final class TwigStore {
 
     var selectedItem: ScannedWorktree? { items.first { $0.id == selectedID } }
 
-    var worktreeSections: [WorktreeSection] {
-        // Search results stay flat so ranking and keyboard navigation can agree.
-        return WorktreeOrganization.sections(
-            filteredItems.map(\.worktree),
-            pinnedIDs: isSearching ? [] : preferences.pinnedWorktrees,
-            sortOrder: isSearching ? .activity : preferences.sortOrder,
-            activityDates: isSearching ? nil : activityDates,
-            now: activityGroupingDate
-        )
-    }
-
-    var catalogSections: [WorktreeSection] {
-        WorktreeOrganization.sections(sortedItems.map(\.worktree),
-                                      pinnedIDs: preferences.pinnedWorktrees,
-                                      sortOrder: preferences.sortOrder,
-                                      activityDates: activityDates,
-                                      now: activityGroupingDate)
-    }
-
-    private var activityDates: [String: Date] {
-        Dictionary(uniqueKeysWithValues: items.map { ($0.id, activityDate(for: $0)) })
-    }
+    var worktreeSections: [WorktreeSection] { derived.sections }
+    var catalogSections: [WorktreeSection] { derived.catalogSections }
+    var visibleItems: [ScannedWorktree] { derived.visible }
 
     private func refreshActivityGroupingDate() { activityGroupingDate = Date() }
 
-    var visibleItems: [ScannedWorktree] {
-        let byID = Dictionary(uniqueKeysWithValues: filteredItems.map { ($0.id, $0) })
-        return worktreeSections.flatMap(\.worktrees).compactMap { byID[$0.id] }
+    private struct DerivedKey: Equatable {
+        let items: Int, preferences: Int, installed: Int, statuses: Int
+        let search: String, filter: WorktreeListFilter, groupingDate: Date
     }
 
-    func label(for item: ScannedWorktree) -> String? { preferences.label(for: item.worktree.folder) }
+    private struct DerivedLists {
+        let sorted: [ScannedWorktree]
+        let filtered: [ScannedWorktree]
+        let sections: [WorktreeSection]
+        let visible: [ScannedWorktree]
+        let catalogSections: [WorktreeSection]
+    }
+
+    /// Sorting, search, sections, and launch resolution are computed once per change.
+    /// Reading the observed inputs here keeps SwiftUI's dependency tracking intact.
+    private var derived: DerivedLists {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filter = listFilter
+        _ = (items.count, preferences.sortOrder, installed.count)
+        let key = DerivedKey(items: itemsRevision, preferences: preferencesRevision, installed: installedRevision,
+                             statuses: filter == .merged ? gitStatusStore.revision : 0,
+                             search: query, filter: filter, groupingDate: activityGroupingDate)
+        if let cached = derivedCache, cached.key == key { return cached.value }
+
+        let dates = Dictionary(uniqueKeysWithValues: items.map { ($0.id, activityDate(for: $0)) })
+        let sorted = items.sorted {
+            let left = dates[$0.id]!, right = dates[$1.id]!
+            return left == right ? $0.id < $1.id : left > right
+        }
+        let candidates = filter == .merged ? sorted.filter(isSafeToDelete) : sorted
+        let filtered: [ScannedWorktree]
+        if query.isEmpty {
+            filtered = candidates
+        } else {
+            filtered = candidates.enumerated().compactMap { index, item -> (ScannedWorktree, Int, Int)? in
+                guard let score = WorktreeSearch.score(query: query, fields: [
+                    label(for: item) ?? "", item.worktree.repositoryName, item.worktree.branch ?? "detached",
+                    editorName(for: item), item.worktree.source.badge ?? ""
+                ], literalFields: [item.worktree.folder.path]) else { return nil }
+                return (item, score, index)
+            }.sorted { $0.1 == $1.1 ? $0.2 < $1.2 : $0.1 > $1.1 }.map { $0.0 }
+        }
+        // Search results stay flat so ranking and keyboard navigation can agree.
+        let searching = !query.isEmpty
+        let sections = WorktreeOrganization.sections(
+            filtered.map(\.worktree),
+            pinnedIDs: searching ? [] : preferences.pinnedWorktrees,
+            sortOrder: searching ? .activity : preferences.sortOrder,
+            activityDates: searching ? nil : dates,
+            now: activityGroupingDate
+        )
+        let byID = Dictionary(uniqueKeysWithValues: filtered.map { ($0.id, $0) })
+        let visible = sections.flatMap(\.worktrees).compactMap { byID[$0.id] }
+        // The unfiltered catalog sizes the panel, so it only depends on the full list.
+        let catalog = derivedCache.flatMap { cached in
+            cached.key.items == key.items && cached.key.preferences == key.preferences
+                && cached.key.groupingDate == key.groupingDate ? cached.value.catalogSections : nil
+        } ?? WorktreeOrganization.sections(sorted.map(\.worktree), pinnedIDs: preferences.pinnedWorktrees,
+                                           sortOrder: preferences.sortOrder, activityDates: dates,
+                                           now: activityGroupingDate)
+        let value = DerivedLists(sorted: sorted, filtered: filtered, sections: sections, visible: visible,
+                                 catalogSections: catalog)
+        derivedCache = (key, value)
+        return value
+    }
+
+    func label(for item: ScannedWorktree) -> String? { preferences.label(forKey: item.id) }
     func displayTitle(for item: ScannedWorktree) -> String { label(for: item) ?? item.worktree.repositoryName }
-    func isPinned(_ item: ScannedWorktree) -> Bool { preferences.isPinned(item.worktree.folder) }
+    func isPinned(_ item: ScannedWorktree) -> Bool { preferences.isPinned(key: item.id) }
+    func lastOpened(_ item: ScannedWorktree) -> Date? { preferences.lastOpenedDate(forKey: item.id) }
 
     func togglePin(_ item: ScannedWorktree) {
         var updated = preferences
@@ -187,17 +238,25 @@ final class TwigStore {
     }
 
     func activityDate(for item: ScannedWorktree) -> Date {
-        max(item.worktree.lastActivity, preferences.lastOpened[WorktreePath.key(for: item.worktree.folder)] ?? .distantPast)
+        // Worktree IDs are canonical paths already; avoid resolving symlinks per comparison.
+        max(item.worktree.lastActivity, preferences.lastOpened[item.id] ?? .distantPast)
     }
 
     func override(for item: ScannedWorktree) -> WorktreeOverride? {
-        preferences.overrides[WorktreePath.key(for: item.worktree.folder)]
+        preferences.overrides[item.id]
     }
 
+    /// Launch policy is pure but not free; rows ask for it several times per render.
     func resolution(for item: ScannedWorktree) -> LaunchResolution {
-        LaunchResolver.resolve(folder: item.worktree.folder, detection: item.detection,
-                               installed: installed, override: override(for: item),
-                               repositoryIDE: repositoryEditor(for: item), fallbackIDE: preferences.fallbackIDE)
+        _ = (preferences.fallbackIDE, installed.count)
+        let key = [itemsRevision, preferencesRevision, installedRevision]
+        if resolutionCache.key != key { resolutionCache = (key, [:]) }
+        if let cached = resolutionCache.value[item.id] { return cached }
+        let resolution = LaunchResolver.resolve(folder: item.worktree.folder, detection: item.detection,
+                                                installed: installed, override: override(for: item),
+                                                repositoryIDE: repositoryEditor(for: item), fallbackIDE: preferences.fallbackIDE)
+        resolutionCache.value[item.id] = resolution
+        return resolution
     }
 
     func repositoryEditor(for item: ScannedWorktree) -> IDEID? {
@@ -220,8 +279,127 @@ final class TwigStore {
         }
     }
 
+    /// The bundled icon of the tool that created a worktree.
+    func sourceIcon(for source: WorktreeSource) -> NSImage? { sourceIcons.icon(for: source) }
+
     func gitStatus(for item: ScannedWorktree) -> GitStatusResult? {
         gitStatusStore.results[item.id]
+    }
+
+    // MARK: Worktree cleanup
+
+    func deletionEligibility(_ item: ScannedWorktree) -> DeletionEligibility {
+        DeletionEligibility(worktree: item.worktree, status: gitStatus(for: item))
+    }
+
+    func isSafeToDelete(_ item: ScannedWorktree) -> Bool { deletionEligibility(item).isSafe }
+
+    /// Merged worktrees in display order; observing status keeps counts current.
+    var mergedItems: [ScannedWorktree] { sortedItems.filter(isSafeToDelete) }
+
+    func setListFilter(_ filter: WorktreeListFilter) {
+        guard listFilter != filter else { return }
+        listFilter = filter
+        highlightedID = nil
+        reconcileHighlight()
+    }
+
+    /// Stages a confirmation. Only worktrees that are safe right now are included.
+    func requestDeletion(_ candidates: [ScannedWorktree]) {
+        guard deletion?.isRunning != true else { return }
+        let safe = candidates.filter(isSafeToDelete)
+        guard !safe.isEmpty else {
+            errorMessage = candidates.first.map { deletionEligibility($0).explanation } ?? nil
+            return
+        }
+        let subject = safe.count == 1 ? displayTitle(for: safe[0])
+            : "\(safe.count) merged worktrees"
+        deletion = WorktreeDeletion(ids: safe.map(\.id), subject: subject,
+                                    branches: safe.compactMap(\.worktree.branch))
+    }
+
+    func cancelDeletion() {
+        guard deletion?.isRunning != true else { return }
+        deletion = nil
+    }
+
+    /// Rechecks each worktree immediately before removing it, then lets Git refuse
+    /// anything with modified or untracked files. Branches stay in the repository.
+    func confirmDeletion() async {
+        guard var request = deletion, !request.isRunning else { return }
+        request.isRunning = true
+        deletion = request
+        let roots = cleanupGroupRoots
+        var removed: [String] = []
+        var failures: [String] = []
+        for id in request.ids {
+            guard let worktree = items.first(where: { $0.id == id })?.worktree else { continue }
+            let failure = await Task.detached(priority: .userInitiated) { () -> String? in
+                guard case .available(let status) = GitStatusReader().read(at: worktree.folder),
+                      status.isClean, status.mergedInto != nil else {
+                    return "‘\(worktree.folder.lastPathComponent)’ changed since it was checked, so it was kept."
+                }
+                do {
+                    let remover = WorktreeRemover()
+                    try remover.remove(worktree)
+                    remover.removeEmptyGroup(of: worktree.folder, within: roots)
+                    return nil
+                } catch {
+                    return "‘\(worktree.folder.lastPathComponent)’ was kept: \(error.localizedDescription)"
+                }
+            }.value
+            if let failure { failures.append(failure) } else { removed.append(id) }
+        }
+        let removedIDs = Set(removed)
+        items.removeAll { removedIDs.contains($0.id) }
+        gitStatusStore.update(items)
+        forgetPreferences(for: removedIDs)
+        deletion = nil
+        if !failures.isEmpty { errorMessage = failures.joined(separator: "\n") }
+        if listFilter == .merged && mergedItems.isEmpty { listFilter = .all }
+        reconcileHighlight()
+        var discovery = RefreshRequest()
+        discovery.worktrees = true
+        discovery.reconfigureWatcher = true
+        syncState.invalidate(discovery)
+        await processPending(allowWhileHidden: true)
+    }
+
+    /// Folders that group agent checkouts as `<root>/<group>/<checkout>`.
+    private var cleanupGroupRoots: [URL] {
+        let locations = discoveryOptions.locations(codexHome: codexHome)
+        return [locations.codexWorktrees] + locations.layoutRoots.map(\.root)
+    }
+
+    /// A deleted checkout's pin, label, editor choice, and open history no longer apply.
+    private func forgetPreferences(for ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        var updated = preferences
+        for id in ids {
+            updated.pinnedWorktrees.remove(id)
+            updated.worktreeLabels[id] = nil
+            updated.overrides[id] = nil
+            updated.lastOpened[id] = nil
+        }
+        if updated != preferences { save(updated) }
+    }
+
+    // MARK: Discovery sources
+
+    func isSourceEnabled(_ source: WorktreeSource) -> Bool {
+        !preferences.disabledWorktreeSources.contains(source)
+    }
+
+    func setSource(_ source: WorktreeSource, enabled: Bool) {
+        guard isSourceEnabled(source) != enabled else { return }
+        var updated = preferences
+        if enabled { updated.disabledWorktreeSources.remove(source) }
+        else { updated.disabledWorktreeSources.insert(source) }
+        if save(updated) { discoverySettingsChanged() }
+    }
+
+    func worktreeCount(for source: WorktreeSource) -> Int {
+        items.reduce(0) { $0 + ($1.worktree.source == source ? 1 : 0) }
     }
 
     func refreshApplications() async {
@@ -247,6 +425,8 @@ final class TwigStore {
             debounceTask?.cancel()
             debounceTask = nil
         }
+        // A confirmation belongs to the menu that showed it.
+        if surface == "menu" && !isVisible { cancelDeletion() }
     }
 
     func refresh() async {
@@ -271,23 +451,34 @@ final class TwigStore {
         }
         while let request = syncState.takePending(allowWhileHidden: allowWhileHidden) {
             let baseline = FileEventWatcher.currentEventID
-            if request.applications || !hasApplicationCatalog { await refreshApplications() }
+            // The application catalog and discovery are independent: overlap them so
+            // the first presentation waits for the slower one, not for both in turn.
+            let applications: Task<Void, Never>? = request.applications || !hasApplicationCatalog
+                ? Task { await self.refreshApplications() } : nil
             if request.worktrees {
                 let root = codexHome
                 let explicitRoots = repositoryRoots
+                let disabled = preferences.disabledWorktreeSources
                 let snapshot = await scanner.scan(
                     codexHome: root,
                     invalidatedWorktrees: request.allProjects ? nil : request.projectIDs,
-                    repositoryRoots: explicitRoots
+                    repositoryRoots: explicitRoots,
+                    options: discoveryOptions
                 )
+                await applications?.value
                 if Task.isCancelled { syncState.invalidate(request); return }
-                if codexHome != root || repositoryRoots != explicitRoots { syncState.invalidate(.full); continue }
+                if codexHome != root || repositoryRoots != explicitRoots || preferences.disabledWorktreeSources != disabled {
+                    syncState.invalidate(.full); continue
+                }
                 items = snapshot.items
                 gitStatusStore.update(items)
                 reconcileHighlight()
                 warnings = snapshot.warnings
                 repositoryStatuses = snapshot.repositoryStatuses
+                discoveryRoots = snapshot.discoveryRoots
                 lastRefreshed = Date()
+            } else {
+                await applications?.value
             }
             gitStatusStore.invalidate(ids: request.gitStatusIDs, all: request.allGitStatuses)
             configureWatcher(force: request.reconfigureWatcher, since: baseline)
@@ -304,7 +495,8 @@ final class TwigStore {
             },
             applicationDirectories: InstalledApplicationScanner.standardDirectories,
             repositoryRoots: repositoryRoots + repositoryStatuses.flatMap(\.unavailableWorktreeFolders),
-            repositoryGitDirectories: repositoryStatuses.compactMap(\.commonGitDirectory)
+            repositoryGitDirectories: repositoryStatuses.compactMap(\.commonGitDirectory),
+            discoveryRoots: discoveryRoots.map { WatchedDiscoveryRoot(folder: $0.folder, maximumDepth: $0.maximumDepth) }
         )
         routing = configuration
         let roots = configuration.watchRoots

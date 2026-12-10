@@ -223,7 +223,9 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
                     }
                     if event.keyCode == 53, self.trackingMenus == 0,
                        (self.panel.firstResponder as? NSTextView)?.hasMarkedText() != true {
-                        self.dismiss(); return true
+                        // Escape backs out of a pending deletion before closing the menu.
+                        if self.store.deletion != nil { self.store.cancelDeletion() } else { self.dismiss() }
+                        return true
                     }
                 } else if event.window !== self.panel, self.trackingMenus == 0,
                           self.statusButtonRect?.contains(NSEvent.mouseLocation) != true {

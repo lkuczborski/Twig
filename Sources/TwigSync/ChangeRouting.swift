@@ -14,6 +14,22 @@ public struct WatchedWorktree: Sendable {
     }
 }
 
+/// An agent folder where a new checkout can appear. Events deeper than
+/// `maximumDepth` below it are ignored unless they belong to a known checkout.
+public struct WatchedDiscoveryRoot: Sendable, Equatable {
+    public let folder: URL
+    public let maximumDepth: Int
+    /// A missing folder is watched through its parent until it is created.
+    public let exists: Bool
+
+    public init(folder: URL, maximumDepth: Int, exists: Bool? = nil) {
+        self.folder = folder
+        self.maximumDepth = maximumDepth
+        var directory: ObjCBool = false
+        self.exists = exists ?? (FileManager.default.fileExists(atPath: folder.path, isDirectory: &directory) && directory.boolValue)
+    }
+}
+
 public struct RefreshRequest: Sendable, Equatable {
     public var worktrees = false
     public var allProjects = false
@@ -63,18 +79,22 @@ public struct ChangeRouting: Sendable {
     public let applicationDirectories: [URL]
     public let repositoryRoots: [URL]
     public let repositoryGitDirectories: [URL]
+    public let discoveryRoots: [WatchedDiscoveryRoot]
 
     public init(worktreesRoot: URL, worktrees: [WatchedWorktree], applicationDirectories: [URL],
-                repositoryRoots: [URL] = [], repositoryGitDirectories: [URL] = []) {
+                repositoryRoots: [URL] = [], repositoryGitDirectories: [URL] = [],
+                discoveryRoots: [WatchedDiscoveryRoot] = []) {
         self.worktreesRoot = worktreesRoot
         self.worktrees = worktrees
         self.applicationDirectories = applicationDirectories
         self.repositoryRoots = repositoryRoots
         self.repositoryGitDirectories = repositoryGitDirectories
+        self.discoveryRoots = discoveryRoots
     }
 
     public var watchRoots: [URL] {
-        let desired = [worktreesRoot] + applicationDirectories + repositoryRoots + repositoryGitDirectories + worktrees.map(\.folder) + worktrees.flatMap {
+        let agentFolders = discoveryRoots.map { $0.exists ? $0.folder : $0.folder.deletingLastPathComponent() }
+        let desired = [worktreesRoot] + applicationDirectories + repositoryRoots + repositoryGitDirectories + agentFolders + worktrees.map(\.folder) + worktrees.flatMap {
             [$0.gitDirectory, $0.commonGitDirectory].compactMap { $0 }
         }
         return FileEventWatcher.minimalRoots(desired.map { FileEventWatcher.existingWatchRoot(for: $0) })
@@ -121,6 +141,18 @@ public struct ChangeRouting: Sendable {
                 // Creation/removal/rename of the configured root can be coalesced to its ancestor.
                 result.worktrees = true
                 result.allProjects = true
+            }
+            for discovery in discoveryRoots {
+                let folder = canonicalPath(discovery.folder.path)
+                if isWithin(path, root: folder), matches.isEmpty {
+                    // Agent folders also hold busy files (for example session logs);
+                    // only shallow changes can introduce a checkout.
+                    let depth = String(path.dropFirst(folder.count)).split(separator: "/").count
+                    if depth <= discovery.maximumDepth { result.worktrees = true }
+                } else if !discovery.exists, isWithin(folder, root: path) {
+                    result.worktrees = true
+                    result.reconfigureWatcher = true
+                }
             }
             for explicitRoot in explicitRoots {
                 if isWithin(explicitRoot, root: path) {

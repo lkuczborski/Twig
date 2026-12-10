@@ -14,6 +14,10 @@ enum PreviewEnvironment {
         try? handle.write(contentsOf: line)
     }
 
+    /// The fixed development window replaces the menu-bar presentation only when asked for.
+    /// Demo data otherwise runs in the ordinary menu-bar app, so captures match what people see.
+    static var showsWindow: Bool { ProcessInfo.processInfo.arguments.contains("--twig-preview-window") }
+
     static var preferencesURL: URL? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "--twig-demo-root"),

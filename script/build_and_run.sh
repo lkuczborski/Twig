@@ -19,11 +19,17 @@ twig_stage_bundle "$BUILD_DIR/Twig" "$APP_BUNDLE"
 /usr/bin/codesign --force --sign - "$APP_BUNDLE" >/dev/null
 case "$MODE" in
   --build) echo "Built $APP_BUNDLE" ;;
-  run|--preview) /usr/bin/open -n "$APP_BUNDLE" ;;
+  run) /usr/bin/open -n "$APP_BUNDLE" ;;
+  --preview) /usr/bin/open -n "$APP_BUNDLE" --args --twig-preview-window ;;
   --demo|--demo-welcome|--demo-details|--demo-activity)
     DEMO_ROOT="$(/usr/bin/python3 "$ROOT_DIR/script/make_demo.py" "$ROOT_DIR/dist/demos" "$MODE")"
-    /usr/bin/open -n "$APP_BUNDLE" --args --twig-demo-root "$DEMO_ROOT"
+    # Demo data runs in the real menu-bar app. TWIG_PREVIEW_WINDOW=1 opens the
+    # fixed development window instead, which suits automated captures.
+    DEMO_ARGS=(--twig-demo-root "$DEMO_ROOT")
+    if [[ "${TWIG_PREVIEW_WINDOW:-0}" == 1 ]]; then DEMO_ARGS+=(--twig-preview-window); fi
+    /usr/bin/open -n "$APP_BUNDLE" --args "${DEMO_ARGS[@]}"
     echo "Demo repositories and preferences: $DEMO_ROOT"
+    echo "Twig is in the menu bar; click its branch icon or press Control-Shift-T."
     ;;
   --debug) /usr/bin/open -n "$APP_BUNDLE"; /usr/bin/lldb -n Twig ;;
   --logs) /usr/bin/open -n "$APP_BUNDLE"; /usr/bin/log stream --info --style compact --predicate 'process == "Twig"' ;;

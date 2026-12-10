@@ -11,7 +11,14 @@ struct WorktreeMenuView: View {
         VStack(spacing: 0) {
             searchBar
             Divider()
+            if store.listFilter == .merged { mergedBar; Divider() }
             content
+            if let deletion = store.deletion {
+                Divider()
+                DeletionConfirmationView(deletion: deletion,
+                                         cancel: store.cancelDeletion,
+                                         confirm: { Task { await store.confirmDeletion() } })
+            }
             if let message = store.errorMessage { errorBanner(message) }
             if !store.warnings.isEmpty {
                 HStack(alignment: .top, spacing: 7) {
@@ -32,10 +39,11 @@ struct WorktreeMenuView: View {
             }
         }.frame(width: 0, height: 0))
         .background(MenuKeyboardHandler(
-            onMove: store.moveHighlight,
-            onOpen: { Task { await store.openHighlighted() } },
-            onPrevious: { Task { await store.openPrevious() } },
-            onDismiss: presentation.dismiss
+            onMove: { offset in if store.deletion == nil { store.moveHighlight(by: offset) } },
+            // Return never confirms a deletion; that always takes an explicit click.
+            onOpen: { if store.deletion == nil { Task { await store.openHighlighted() } } },
+            onPrevious: { if store.deletion == nil { Task { await store.openPrevious() } } },
+            onDismiss: { if store.deletion != nil { store.cancelDeletion() } else { presentation.dismiss() } }
         ).frame(width: 0, height: 0))
         .onChange(of: store.search) { _, _ in
             store.highlightedID = nil
@@ -55,11 +63,19 @@ struct WorktreeMenuView: View {
                     .buttonStyle(.plain).accessibilityLabel("Clear search")
             }
             if store.isRefreshing { ProgressView().controlSize(.mini) }
+            filterButton
             Menu {
                 Button("Open Previous Worktree") { Task { await store.openPrevious() } }
                     .keyboardShortcut(.return, modifiers: [.command, .shift])
                     .disabled(store.previousItem == nil)
                 Button("Add Repository…") { store.chooseRepository() }.disabled(store.isAddingRepository)
+                Divider()
+                Toggle("Show Only Merged Worktrees", isOn: Binding(
+                    get: { store.listFilter == .merged },
+                    set: { store.setListFilter($0 ? .merged : .all) }
+                ))
+                Button("Delete Merged Worktrees…") { store.requestDeletion(store.mergedItems) }
+                    .disabled(store.mergedItems.isEmpty || store.deletion != nil)
                 Divider()
                 Button("Refresh") { Task { await store.refresh() } }.keyboardShortcut("r")
                 Divider()
@@ -74,6 +90,51 @@ struct WorktreeMenuView: View {
         .font(.system(size: 13)).padding(.horizontal, 12).padding(.vertical, 9)
     }
 
+    /// One click narrows the list to merged worktrees that can be removed safely.
+    private var filterButton: some View {
+        let active = store.listFilter == .merged
+        let count = store.mergedItems.count
+        return Button {
+            store.setListFilter(active ? .all : .merged)
+        } label: {
+            HStack(spacing: 2) {
+                Image(systemName: active ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                if count > 0 && !active {
+                    Text("\(count)").font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                }
+            }
+            .foregroundStyle(active ? Color.accentColor : Color.secondary)
+            .frame(minWidth: 22, minHeight: 22)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(active ? "Show all worktrees" : "Show merged worktrees that are safe to delete")
+        .accessibilityLabel(active ? "Show all worktrees" : "Show merged worktrees")
+        .accessibilityValue(count == 1 ? "1 merged worktree" : "\(count) merged worktrees")
+    }
+
+    private var mergedBar: some View {
+        let merged = store.mergedItems
+        return HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(merged.isEmpty ? "No merged worktrees" : merged.count == 1 ? "1 merged worktree" : "\(merged.count) merged worktrees")
+                    .font(.system(size: 12, weight: .semibold))
+                Text("No local changes · branches are kept").font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button("Delete All…") { store.requestDeletion(merged) }
+                .controlSize(.small)
+                .disabled(merged.isEmpty || store.deletion != nil)
+                .accessibilityLabel("Delete all merged worktrees")
+        }
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Pinned rows match the repository rows beneath them in Project order.
+    private var projectLayout: Bool { store.preferences.sortOrder == .project && !store.isSearching }
+
     private var content: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -81,7 +142,9 @@ struct WorktreeMenuView: View {
                     ForEach(menuEntries) { entry in
                         if let item = entry.item {
                             WorktreeRowView(item: item, store: store, showDetails: showDetails,
-                                            isRepositoryGroup: entry.section.isRepositoryGroup)
+                                            titlesByBranch: entry.section.isRepositoryGroup
+                                                || (entry.section.id == "pinned" && projectLayout),
+                                            showsRepository: !entry.section.isRepositoryGroup)
                                 .id(item.id)
                         } else if let title = entry.section.title {
                             sectionHeader(title, section: entry.section)
@@ -142,13 +205,21 @@ struct WorktreeMenuView: View {
     }
 
     @ViewBuilder private var emptyState: some View {
-        if store.items.isEmpty {
+        if store.listFilter == .merged && !store.items.isEmpty && !store.isSearching {
+            VStack(spacing: 6) {
+                Text("No merged worktrees").font(.system(size: 13, weight: .medium))
+                Text("Clean linked worktrees whose commits are already in main or master appear here.")
+                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Button("Show All Worktrees") { store.setListFilter(.all) }
+            }.frame(maxWidth: .infinity).padding(.horizontal, 24)
+        } else if store.items.isEmpty {
             VStack(spacing: 8) {
                 if store.isRefreshing {
                     Text("Loading worktrees…").foregroundStyle(.secondary)
                 } else {
                     Text("No worktrees").font(.system(size: 13, weight: .medium))
-                    Text("Add a Git repository or choose your Codex folder.").font(.caption).foregroundStyle(.secondary)
+                    Text("Worktrees from Codex, Claude Code, Grok Build, and other agents appear here automatically. You can also add a Git repository.")
+                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
                     HStack {
                         Button("Add Repository…") { store.chooseRepository() }.disabled(store.isAddingRepository)
                         Button("Settings…") { showSettings() }
@@ -184,6 +255,48 @@ private struct WorktreeMenuEntry: Identifiable {
     let id: String
     let section: WorktreeSection
     let item: ScannedWorktree?
+}
+
+/// Inline, so it works inside the nonactivating menu panel without another window.
+private struct DeletionConfirmationView: View {
+    let deletion: WorktreeDeletion
+    let cancel: () -> Void
+    let confirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "trash").foregroundStyle(.red).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(deletion.ids.count == 1 ? "Delete “\(deletion.subject)”?" : "Delete \(deletion.subject)?")
+                        .font(.system(size: 13, weight: .semibold)).lineLimit(2).truncationMode(.middle)
+                    Text(message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack {
+                Spacer()
+                if deletion.isRunning { ProgressView().controlSize(.small) }
+                Button("Cancel", action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(deletion.isRunning)
+                Button(deletion.ids.count == 1 ? "Delete" : "Delete \(deletion.ids.count)", role: .destructive, action: confirm)
+                    .tint(.red)
+                    .disabled(deletion.isRunning)
+            }
+            .controlSize(.small)
+        }
+        .padding(12)
+        .background(Color.red.opacity(0.06))
+        .accessibilityElement(children: .contain)
+    }
+
+    private var message: String {
+        let branches = deletion.branches
+        let kept = branches.isEmpty ? "Commits stay in the repository."
+            : branches.count == 1 ? "Branch “\(branches[0])” stays in the repository."
+            : "Their \(branches.count) branches stay in the repository."
+        return "The folder\(deletion.ids.count == 1 ? "" : "s") and any ignored files, such as build output, are removed. \(kept) Git rechecks for changes first."
+    }
 }
 
 struct MenuPresentationActions {

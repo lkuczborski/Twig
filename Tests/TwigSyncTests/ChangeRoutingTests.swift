@@ -54,6 +54,30 @@ struct ChangeRoutingTests {
         #expect(coalesced.gitStatusIDs == ["one"])
     }
 
+    @Test func agentFoldersRescanOnlyForShallowChanges() {
+        let projects = URL(fileURLWithPath: "/tmp/twig-routing/home/.claude/projects")
+        let grok = URL(fileURLWithPath: "/tmp/twig-routing/home/.grok/worktrees")
+        let routing = ChangeRouting(worktreesRoot: root, worktrees: [tree], applicationDirectories: [],
+                                    discoveryRoots: [WatchedDiscoveryRoot(folder: projects, maximumDepth: 0, exists: true),
+                                                     WatchedDiscoveryRoot(folder: grok, maximumDepth: 1, exists: true)])
+        // A new project folder or a new repository group can introduce checkouts.
+        #expect(routing.classify([FilesystemEvent(path: projects.path)]).worktrees)
+        #expect(routing.classify([FilesystemEvent(path: grok.appendingPathComponent("Repo").path)]).worktrees)
+        // Session logs inside a project folder never cause a rescan.
+        #expect(routing.classify([FilesystemEvent(path: projects.appendingPathComponent("-Users-a-App").path)]).isEmpty)
+        #expect(routing.classify([FilesystemEvent(path: grok.appendingPathComponent("Repo/abc/src").path)]).isEmpty)
+        #expect(routing.watchRoots.map(\.path).contains(projects.resolvingSymlinksInPath().path)
+                || routing.watchRoots.contains { projects.path.hasPrefix($0.path) })
+    }
+
+    @Test func missingAgentFolderIsWatchedThroughItsParentUntilCreated() {
+        let missing = URL(fileURLWithPath: "/tmp/twig-routing/home/.windsurf/worktrees")
+        let routing = ChangeRouting(worktreesRoot: root, worktrees: [], applicationDirectories: [],
+                                    discoveryRoots: [WatchedDiscoveryRoot(folder: missing, maximumDepth: 1, exists: false)])
+        let created = routing.classify([FilesystemEvent(path: missing.deletingLastPathComponent().path)])
+        #expect(created.worktrees && created.reconfigureWatcher)
+    }
+
     @Test func applicationEventsInvalidateOnlyTheCatalog() {
         let request = router.classify([FilesystemEvent(path: "/Applications/New IDE.app")])
         #expect(request.applications)

@@ -10,52 +10,62 @@ public struct WorktreeDiscoverer: Sendable {
     public init() {}
 
     public func discover(in codexHome: URL) -> WorktreeDiscoveryResult {
-        let manager = FileManager.default
         let root = codexHome.appendingPathComponent("worktrees", isDirectory: true)
             .standardizedFileURL.resolvingSymlinksInPath()
-        var warnings: [String] = []
-        var discovered: [String: Worktree] = [:]
+        return discoverCheckouts(in: root, reportingWarnings: true)
+    }
 
+    /// Scans `<root>/<group>/<checkout>` and `<root>/<checkout>` without following
+    /// symlinks. Checkouts are inspected concurrently; results keep a stable order.
+    /// Agent folders other than Codex are best-effort, so their problems stay quiet.
+    func discoverCheckouts(in root: URL, reportingWarnings: Bool) -> WorktreeDiscoveryResult {
+        let manager = FileManager.default
+        var warnings: [String] = []
         guard manager.fileExists(atPath: root.path) else {
             return WorktreeDiscoveryResult(worktrees: [], warnings: [])
         }
 
+        var candidates: [(folder: URL, group: String)] = []
         do {
             for bucket in try children(of: root) where isDirectoryWithoutSymlink(bucket) {
                 if Task.isCancelled { break }
-                let candidates: [URL]
                 if manager.fileExists(atPath: bucket.appendingPathComponent(".git").path) {
-                    candidates = [bucket]
-                } else {
-                    do {
-                        candidates = try children(of: bucket).filter(isDirectoryWithoutSymlink)
-                    } catch {
-                        warnings.append("Could not read worktree group ‘\(bucket.lastPathComponent)’: \(error.localizedDescription)")
-                        continue
-                    }
+                    candidates.append((bucket, bucket.lastPathComponent))
+                    continue
                 }
-
-                for candidate in candidates {
-                    if Task.isCancelled { break }
-                    let dotGit = candidate.appendingPathComponent(".git")
-                    guard manager.fileExists(atPath: dotGit.path) else { continue }
-                    do {
-                        let worktree = try inspect(candidate)
-                        discovered[worktree.id] = worktree
-                    } catch {
-                        warnings.append("Skipped ‘\(candidate.lastPathComponent)’ (\(bucket.lastPathComponent)): \(error.localizedDescription)")
+                do {
+                    for child in try children(of: bucket) where isDirectoryWithoutSymlink(child)
+                        && manager.fileExists(atPath: child.appendingPathComponent(".git").path) {
+                        candidates.append((child, bucket.lastPathComponent))
                     }
+                } catch {
+                    warnings.append("Could not read worktree group ‘\(bucket.lastPathComponent)’: \(error.localizedDescription)")
                 }
             }
         } catch {
             warnings.append("Could not read Codex worktrees: \(error.localizedDescription)")
         }
 
+        var discovered: [String: Worktree] = [:]
+        let outcomes = Task.isCancelled ? [] : Parallel.map(candidates.map(\.folder)) { folder in
+            Result<Worktree, InspectionFailure> { () throws(InspectionFailure) -> Worktree in
+                do { return try WorktreeDiscoverer().inspect(folder) }
+                catch { throw InspectionFailure(message: error.localizedDescription) }
+            }
+        }
+        for (candidate, outcome) in zip(candidates, outcomes) {
+            switch outcome {
+            case .success(let worktree): discovered[worktree.id] = worktree
+            case .failure(let failure):
+                warnings.append("Skipped ‘\(candidate.folder.lastPathComponent)’ (\(candidate.group)): \(failure.message)")
+            }
+        }
+
         return WorktreeDiscoveryResult(
             worktrees: discovered.values.sorted {
                 $0.lastActivity == $1.lastActivity ? $0.id < $1.id : $0.lastActivity > $1.lastActivity
             },
-            warnings: warnings
+            warnings: reportingWarnings ? warnings : []
         )
     }
 
@@ -115,6 +125,8 @@ public struct WorktreeDiscoverer: Sendable {
         activityFiles += ["index", "logs/HEAD", "codex-thread.json"].map { gitDirectory.appendingPathComponent($0) }
         let lastActivity = (activityFiles.compactMap(modificationDate) + [projectActivity(in: folder)]).max() ?? .distantPast
         let canonicalFolder = folder.standardizedFileURL.resolvingSymlinksInPath()
+        let isLocked = gitDirectory.standardizedFileURL != commonDirectory.standardizedFileURL
+            && FileManager.default.fileExists(atPath: gitDirectory.appendingPathComponent("locked").path)
         return Worktree(
             id: canonicalFolder.path,
             folder: canonicalFolder,
@@ -123,8 +135,26 @@ public struct WorktreeDiscoverer: Sendable {
             headRevision: revision,
             lastActivity: lastActivity,
             gitDirectory: gitDirectory,
-            commonGitDirectory: commonDirectory
+            commonGitDirectory: commonDirectory,
+            isLocked: isLocked
         )
+    }
+
+    /// Shared Git metadata for a checkout without inspecting its files or activity.
+    func commonGitDirectory(ofCheckout folder: URL) -> URL? {
+        let dotGit = folder.appendingPathComponent(".git")
+        guard let attributes = try? dotGit.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              attributes.isSymbolicLink != true else { return nil }
+        let gitDirectory: URL
+        if attributes.isDirectory == true {
+            gitDirectory = dotGit
+        } else {
+            guard let pointer = try? readSmallText(dotGit), pointer.hasPrefix("gitdir: ") else { return nil }
+            let path = String(pointer.dropFirst("gitdir: ".count))
+            guard !path.isEmpty, !path.contains("\n"), !path.contains("\0") else { return nil }
+            gitDirectory = resolve(path, relativeTo: folder).resolvingSymlinksInPath()
+        }
+        return try? commonGitDirectory(for: gitDirectory).standardizedFileURL.resolvingSymlinksInPath()
     }
 
     private func commonGitDirectory(for gitDirectory: URL) throws -> URL {
@@ -264,6 +294,10 @@ public struct WorktreeDiscoverer: Sendable {
         }
         return newest
     }
+}
+
+struct InspectionFailure: Error, Sendable {
+    let message: String
 }
 
 private enum MetadataError: LocalizedError {

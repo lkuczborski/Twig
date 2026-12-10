@@ -6,16 +6,22 @@ struct WorktreeRowView: View {
     let item: ScannedWorktree
     @Bindable var store: TwigStore
     let showDetails: () -> Void
-    var isRepositoryGroup = false
+    /// Project sorting titles rows by branch; pinned rows then use the same layout.
+    var titlesByBranch = false
+    /// False under a repository heading, which already names the repository.
+    var showsRepository = true
     @State private var hovering = false
 
     var body: some View {
         let resolution = store.resolution(for: item)
         let projectType = WorktreePresentation.projectType(detection: item.detection, resolution: resolution)
-        let lastOpened = store.preferences.lastOpenedDate(for: item.worktree.folder)
+        let lastOpened = store.lastOpened(item)
         let opened = WorktreePresentation.lastOpenedLabel(lastOpened)
         let git = WorktreeGitSummary(store.gitStatus(for: item))
-        let metadataDescription = [projectType, lastOpened.map { "Last opened \($0.formatted(date: .abbreviated, time: .shortened))" }, git.description]
+        let source = item.worktree.source
+        let deletable = store.isSafeToDelete(item)
+        let metadataDescription = [source.badge.map { "From \($0)" }, projectType,
+                                   lastOpened.map { "Last opened \($0.formatted(date: .abbreviated, time: .shortened))" }, git.description]
             .compactMap { $0 }.joined(separator: "\n")
         HStack(spacing: 5) {
             Button {
@@ -31,7 +37,8 @@ struct WorktreeRowView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(rowTitle)
                             .font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                        WorktreeMetadataView(identity: secondaryIdentity, projectType: projectType,
+                        WorktreeMetadataView(identity: secondaryIdentity, source: source,
+                                             sourceIcon: store.sourceIcon(for: source), projectType: projectType,
                                              opened: opened, git: git)
                     }
                     Spacer(minLength: 0)
@@ -46,6 +53,19 @@ struct WorktreeRowView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Open \(store.displayTitle(for: item)), \(item.worktree.repositoryName), \(branchLabel), in \(store.editorName(for: item))")
             .accessibilityValue(metadataDescription)
+
+            if deletable && (hovering || store.highlightedID == item.id || store.listFilter == .merged) {
+                Button {
+                    store.requestDeletion([item])
+                } label: {
+                    Image(systemName: "trash").font(.system(size: 12)).frame(width: 22, height: 24).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .disabled(store.deletion != nil)
+                .help("Delete this merged worktree…")
+                .accessibilityLabel("Delete \(rowTitle)")
+            }
 
             Menu {
                 WorktreeOpeningActions(item: item, store: store)
@@ -68,12 +88,17 @@ struct WorktreeRowView: View {
                 Button("Open folder in Finder") { store.openFolder(item) }
                 Button("Open enclosing folder") { store.reveal(item) }
                 Button("Copy folder path") { store.copyPath(item) }
+                if deletable {
+                    Divider()
+                    Button("Delete Worktree…", role: .destructive) { store.requestDeletion([item]) }
+                        .disabled(store.deletion != nil)
+                }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 14, weight: .medium)).frame(width: 22, height: 24)
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .foregroundStyle(.secondary).padding(.trailing, 5)
-            .help("Worktree actions").accessibilityLabel("Actions for \(store.displayTitle(for: item))")
+            .help("Worktree actions").accessibilityLabel("Actions for \(rowTitle)")
         }
         .background(store.highlightedID == item.id ? Color.accentColor.opacity(0.16) :
                     hovering ? Color.primary.opacity(0.055) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
@@ -86,13 +111,16 @@ struct WorktreeRowView: View {
     }
 
     private var rowTitle: String {
-        store.label(for: item) ?? (isRepositoryGroup ? branchLabel : item.worktree.repositoryName)
+        store.label(for: item) ?? (titlesByBranch ? branchLabel : item.worktree.repositoryName)
     }
 
     private var secondaryIdentity: String? {
-        guard !isRepositoryGroup || store.label(for: item) != nil else { return nil }
-        return store.label(for: item) != nil && !isRepositoryGroup
-            ? "\(item.worktree.repositoryName) · \(branchLabel)" : branchLabel
+        let labelled = store.label(for: item) != nil
+        let parts = titlesByBranch
+            ? [showsRepository ? item.worktree.repositoryName : nil, labelled ? branchLabel : nil]
+            : [labelled ? item.worktree.repositoryName : nil, branchLabel]
+        let text = parts.compactMap { $0 }.joined(separator: " · ")
+        return text.isEmpty ? nil : text
     }
 
     private func launchDescription(_ destination: LaunchDestination) -> String {
