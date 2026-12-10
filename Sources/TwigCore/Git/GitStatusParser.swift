@@ -5,12 +5,26 @@ public struct GitWorktreeStatus: Hashable, Sendable {
     public let conflictedFileCount: Int
     public let aheadCount: Int?
     public let behindCount: Int?
+    /// The integration branch (for example `main` or `origin/main`) that already
+    /// contains this checkout's own commits. Only evaluated for clean checkouts;
+    /// nil means not merged, not evaluated, or no commits of its own.
+    public let mergedInto: String?
 
-    public init(changedFileCount: Int, conflictedFileCount: Int, aheadCount: Int?, behindCount: Int?) {
+    public init(changedFileCount: Int, conflictedFileCount: Int, aheadCount: Int?, behindCount: Int?,
+                mergedInto: String? = nil) {
         self.changedFileCount = changedFileCount
         self.conflictedFileCount = conflictedFileCount
         self.aheadCount = aheadCount
         self.behindCount = behindCount
+        self.mergedInto = mergedInto
+    }
+
+    /// No modified, untracked, or conflicted paths. Ignored files are not counted.
+    public var isClean: Bool { changedFileCount == 0 && conflictedFileCount == 0 }
+
+    func merged(into base: String?) -> GitWorktreeStatus {
+        GitWorktreeStatus(changedFileCount: changedFileCount, conflictedFileCount: conflictedFileCount,
+                          aheadCount: aheadCount, behindCount: behindCount, mergedInto: base)
     }
 }
 
@@ -21,7 +35,17 @@ public enum GitStatusResult: Hashable, Sendable {
 
 /// Parses NUL-delimited porcelain without interpreting or decoding filenames.
 enum GitStatusParser {
-    static func parse(_ output: Data) -> GitWorktreeStatus? {
+    struct Details {
+        let status: GitWorktreeStatus
+        /// `branch.head`: a branch name or `(detached)`.
+        let head: String
+        /// `branch.oid`: a commit ID or `(initial)` for an unborn branch.
+        let revision: String
+    }
+
+    static func parse(_ output: Data) -> GitWorktreeStatus? { parseDetails(output)?.status }
+
+    static func parseDetails(_ output: Data) -> Details? {
         guard output.last == 0 else { return nil }
         let records = output.dropLast().split(separator: 0, omittingEmptySubsequences: false)
         var changed = Set<Data>()
@@ -80,11 +104,11 @@ enum GitStatusParser {
         guard let head, !head.isEmpty, let revision, !revision.isEmpty else { return nil }
         let hasUpstream = upstream && head != "(detached)" && revision != "(initial)"
         // A missing branch.ab (for example a deleted upstream ref) is unknown, not zero.
-        return GitWorktreeStatus(
+        return Details(status: GitWorktreeStatus(
             changedFileCount: changed.count,
             conflictedFileCount: conflicted.count,
             aheadCount: hasUpstream ? divergence?.0 : nil,
             behindCount: hasUpstream ? divergence?.1 : nil
-        )
+        ), head: head, revision: revision)
     }
 }

@@ -43,7 +43,7 @@ struct RepositoryRootsSection: View {
                     Button("Check Again") { Task { await store.refresh() } }.disabled(store.isRefreshing)
                 }
             }
-            Text("Add any Git repository to see its main checkout and linked worktrees. Codex worktrees appear automatically.")
+            Text("Add any Git repository to see its main checkout and linked worktrees. Agent worktrees appear automatically.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

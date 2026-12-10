@@ -11,6 +11,11 @@ twig_stage_bundle() {
     cp "$ROOT_DIR/Support/Info.plist" "$app_bundle/Contents/Info.plist"
     cp "$ROOT_DIR/Resources/AppIcon.icns" "$app_bundle/Contents/Resources/AppIcon.icns"
     cp "$ROOT_DIR/LICENSE" "$app_bundle/Contents/Resources/LICENSE"
+    # Agent icons shown when the agent's own app is not installed.
+    rm -rf "$app_bundle/Contents/Resources/SourceIcons"
+    mkdir -p "$app_bundle/Contents/Resources/SourceIcons"
+    cp "$ROOT_DIR"/Resources/SourceIcons/*.png "$ROOT_DIR/Resources/SourceIcons/README.md" \
+        "$app_bundle/Contents/Resources/SourceIcons/"
     chmod +x "$app_bundle/Contents/MacOS/Twig"
     /usr/bin/plutil -lint "$app_bundle/Contents/Info.plist" >/dev/null
 }

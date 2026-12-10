@@ -27,6 +27,7 @@ struct TwigSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Keyboard") { ShortcutRecorderView(store: store) }
+            WorktreeSourcesSection(store: store)
             RepositoryRootsSection(store: store)
             Section("Worktree discovery") {
                 TextField("Codex home", text: $codexPath, prompt: Text("Automatic (~/.codex)"))
@@ -53,7 +54,7 @@ struct TwigSettingsView: View {
                 Button("Check Installed Editors") { Task { await store.refreshApplications() } }
             }
             Section {
-                Text("Twig runs locally. It reads project filenames and small configuration snippets, never runs project code, and doesn’t read Codex conversations.")
+                Text("Twig runs locally. It reads project filenames and small configuration snippets, never runs project code, and doesn’t read agent conversations. Deleting a worktree always asks first and keeps its branch.")
                     .font(.caption).foregroundStyle(.secondary)
                 if let error = store.errorMessage {
                     Text(error).font(.caption).foregroundStyle(.orange).textSelection(.enabled)

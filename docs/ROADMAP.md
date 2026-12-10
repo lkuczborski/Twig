@@ -18,6 +18,10 @@ The v0.1 foundation remains: live branch and detached-HEAD labels, activity orde
 
 The release is packaged for Apple Silicon and Intel, Developer ID signed, and notarized. Local development builds use ad-hoc signing. Native demo modes provide invented repositories and separate preferences for screenshots and review. See the [release notes](RELEASE_NOTES_v0.2.md), [architecture](ARCHITECTURE.md), and [verification notes](VERIFICATION.md) for details.
 
+## Agent worktrees and merged-worktree cleanup
+
+Twig discovers worktrees from Codex, Claude Code, Grok Build (formerly Cursor), Devin Desktop (formerly Windsurf), Antigravity, Conductor, T3 Code and OpenCode, plus other linked worktrees of known repositories. Each row shows the creating tool's icon, and each source can be turned off in Settings. Clean linked worktrees already merged into `main` or `master` can be filtered and deleted after confirmation. Git refuses dirty or locked checkouts, and branches are kept. See [agent worktrees and cleanup](features/agent-worktrees-and-cleanup.md).
+
 ## Worktree details and Activity view
 
 The refreshed v0.2 adds project type, successful-open age, and a destination-editor icon while preserving two-line rows and branch identity. Local Git indicators report changed files, conflicts, and ahead/behind counts against locally known upstream refs, without fetching.
@@ -52,7 +56,7 @@ These integrations are not implemented. The complete local workflow should remai
 
 - A signed automatic-update channel. Updates currently require replacing the app manually.
 - A diagnostics export that removes identifying paths and branch names by default, with review before sharing.
-- Worktree cleanup after reliable ownership, activity, uncommitted-file, and recovery checks exist. Start with a review flow and prefer supported archival; never silently delete checkouts.
+- Extend worktree cleanup beyond merged, clean linked worktrees, for example optional branch deletion or archival rather than removal. Checkouts are never deleted without confirmation.
 - Versioned detection rules and regression fixtures for new IDEs and project formats, including an explanation when a rule changes an automatic suggestion.
 
-Automatic updates and worktree cleanup are not implemented. A failed update must leave a launchable app; a failed cleanup must preserve the checkout. These features should have independent failure handling.
+Automatic updates are not implemented. Merged-worktree cleanup removes only clean, merged linked worktrees, and Git itself refuses dirty or locked checkouts. A failed update must leave a launchable app; a failed cleanup must preserve the checkout. These features should have independent failure handling.

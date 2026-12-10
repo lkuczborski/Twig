@@ -76,40 +76,15 @@ public struct RepositoryDiscoverer: Sendable {
             }
 
             let registrations = common.appendingPathComponent("worktrees", isDirectory: true)
-            if FileManager.default.fileExists(atPath: registrations.path) {
-                guard isDirectory(registrations) else { throw RepositoryError.invalid("Git's worktree registry is unavailable.") }
-                let entries = try FileManager.default.contentsOfDirectory(at: registrations, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
-                for admin in entries where isDirectory(admin) {
-                    if Task.isCancelled { break }
-                    do {
-                        let pointer = try readPointer(admin.appendingPathComponent("gitdir"))
-                        let dotGit = resolve(pointer, relativeTo: admin).resolvingSymlinksInPath()
-                        guard dotGit.lastPathComponent == ".git" else { throw RepositoryError.invalid("The checkout pointer is invalid.") }
-                        let commonPointer = try readPointer(admin.appendingPathComponent("commondir"))
-                        guard resolve(commonPointer, relativeTo: admin).resolvingSymlinksInPath() == common else {
-                            throw RepositoryError.invalid("The registration belongs to a different repository.")
-                        }
-                        let folder = dotGit.deletingLastPathComponent()
-                        guard isDirectory(folder), FileManager.default.fileExists(atPath: dotGit.path) else {
-                            unavailableWorktreeFolders.append(folder)
-                            throw RepositoryError.invalid("The checkout folder is unavailable.")
-                        }
-                        let worktree = try inspector.inspect(folder)
-                        guard worktree.gitDirectory?.standardizedFileURL.resolvingSymlinksInPath() == admin.standardizedFileURL.resolvingSymlinksInPath(),
-                              worktree.commonGitDirectory?.standardizedFileURL.resolvingSymlinksInPath() == common else {
-                            throw RepositoryError.invalid("The registration belongs to a different checkout.")
-                        }
-                        found[worktree.id] = worktree
-                    } catch {
-                        warnings.append("Skipped ‘\(admin.lastPathComponent)’ in ‘\(repositoryName)’: \(error.localizedDescription)")
-                    }
-                }
+            if FileManager.default.fileExists(atPath: registrations.path), !isDirectory(registrations) {
+                throw RepositoryError.invalid("Git's worktree registry is unavailable.")
             }
+            let registry = try registeredWorktrees(commonGitDirectory: common)
+            for worktree in registry.worktrees { found[worktree.id] = worktree }
+            unavailableWorktreeFolders += registry.unavailableFolders
+            warnings += registry.failures.map { "Skipped ‘\($0.name)’ in ‘\(repositoryName)’: \($0.message)" }
             let worktrees = found.values.map {
-                Worktree(id: $0.id, folder: $0.folder, repositoryName: repositoryName, branch: $0.branch,
-                         headRevision: $0.headRevision, lastActivity: $0.lastActivity,
-                         gitDirectory: $0.gitDirectory, commonGitDirectory: $0.commonGitDirectory)
+                $0.with(repositoryName: repositoryName, source: .repository)
             }.sorted { $0.lastActivity == $1.lastActivity ? $0.id < $1.id : $0.lastActivity > $1.lastActivity }
             return RepositoryDiscoveryResult(worktrees: worktrees, warnings: warnings,
                 status: RepositoryRootStatus(root: root, commonGitDirectory: common, isAvailable: true,
@@ -123,12 +98,66 @@ public struct RepositoryDiscoverer: Sendable {
         }
     }
 
-    private func isDirectory(_ url: URL) -> Bool {
+    struct Registry: Sendable {
+        var worktrees: [Worktree] = []
+        var unavailableFolders: [URL] = []
+        var failures: [(name: String, message: String)] = []
+    }
+
+    /// Linked worktrees registered in shared Git metadata. Each registration must
+    /// point back to the same repository; checkouts are inspected concurrently.
+    func registeredWorktrees(commonGitDirectory: URL) throws -> Registry {
+        let common = commonGitDirectory.standardizedFileURL.resolvingSymlinksInPath()
+        let registrations = common.appendingPathComponent("worktrees", isDirectory: true)
+        guard isDirectory(registrations) else { return Registry() }
+        let entries = try FileManager.default.contentsOfDirectory(at: registrations, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            .filter(isDirectory)
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        guard !Task.isCancelled else { return Registry() }
+        enum Outcome: Sendable { case found(Worktree), unavailable(URL, String), failed(String) }
+        let outcomes = Parallel.map(entries) { admin -> Outcome in
+            let discoverer = RepositoryDiscoverer()
+            do {
+                let pointer = try discoverer.readPointer(admin.appendingPathComponent("gitdir"))
+                let dotGit = discoverer.resolve(pointer, relativeTo: admin).resolvingSymlinksInPath()
+                guard dotGit.lastPathComponent == ".git" else { throw RepositoryError.invalid("The checkout pointer is invalid.") }
+                let commonPointer = try discoverer.readPointer(admin.appendingPathComponent("commondir"))
+                guard discoverer.resolve(commonPointer, relativeTo: admin).resolvingSymlinksInPath() == common else {
+                    throw RepositoryError.invalid("The registration belongs to a different repository.")
+                }
+                let folder = dotGit.deletingLastPathComponent()
+                guard discoverer.isDirectory(folder), FileManager.default.fileExists(atPath: dotGit.path) else {
+                    return .unavailable(folder, "The checkout folder is unavailable.")
+                }
+                let worktree = try WorktreeDiscoverer().inspect(folder)
+                guard worktree.gitDirectory?.standardizedFileURL.resolvingSymlinksInPath() == admin.standardizedFileURL.resolvingSymlinksInPath(),
+                      worktree.commonGitDirectory?.standardizedFileURL.resolvingSymlinksInPath() == common else {
+                    throw RepositoryError.invalid("The registration belongs to a different checkout.")
+                }
+                return .found(worktree)
+            } catch {
+                return .failed(error.localizedDescription)
+            }
+        }
+        var registry = Registry()
+        for (admin, outcome) in zip(entries, outcomes) {
+            switch outcome {
+            case .found(let worktree): registry.worktrees.append(worktree)
+            case .unavailable(let folder, let message):
+                registry.unavailableFolders.append(folder)
+                registry.failures.append((admin.lastPathComponent, message))
+            case .failed(let message): registry.failures.append((admin.lastPathComponent, message))
+            }
+        }
+        return registry
+    }
+
+    fileprivate func isDirectory(_ url: URL) -> Bool {
         guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]) else { return false }
         return values.isDirectory == true && values.isSymbolicLink != true
     }
 
-    private func readPointer(_ url: URL) throws -> String {
+    fileprivate func readPointer(_ url: URL) throws -> String {
         let value = try readMetadata(url).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty, !value.contains("\n"), !value.contains("\r"), !value.contains("\0") else {
             throw RepositoryError.invalid("The Git metadata pointer is invalid.")
@@ -175,7 +204,7 @@ public struct RepositoryDiscoverer: Sendable {
         return result
     }
 
-    private func resolve(_ path: String, relativeTo folder: URL) -> URL {
+    fileprivate func resolve(_ path: String, relativeTo folder: URL) -> URL {
         (path.hasPrefix("/") ? URL(fileURLWithPath: path) : folder.appendingPathComponent(path)).standardizedFileURL
     }
 }

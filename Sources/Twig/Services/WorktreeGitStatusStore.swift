@@ -6,8 +6,12 @@ import TwigCore
 @MainActor
 @Observable
 final class WorktreeGitStatusStore {
-    private(set) var results: [String: GitStatusResult] = [:]
+    private(set) var results: [String: GitStatusResult] = [:] { didSet { revision &+= 1 } }
+    /// Changes whenever any result changes; cheap to compare in derived caches.
+    @ObservationIgnored private(set) var revision = 0
     @ObservationIgnored private var folders: [String: URL] = [:]
+    /// Display order, so the rows a person sees first get their status first.
+    @ObservationIgnored private var order: [String] = []
     @ObservationIgnored private var pending: Set<String> = []
     @ObservationIgnored private var active: Set<String> = []
     @ObservationIgnored private var isVisible = false
@@ -19,8 +23,9 @@ final class WorktreeGitStatusStore {
         let ids = Set(current.keys)
         pending.formIntersection(ids)
         pending.formUnion(current.keys.filter { folders[$0] != current[$0] })
-        results = results.filter { ids.contains($0.key) }
+        if results.keys.contains(where: { !ids.contains($0) }) { results = results.filter { ids.contains($0.key) } }
         folders = current
+        order = items.map(\.id)
     }
 
     func invalidate(ids: Set<String>, all: Bool) {
@@ -46,10 +51,10 @@ final class WorktreeGitStatusStore {
 
     private func schedule() {
         guard isVisible, worker == nil, !pending.isEmpty else { return }
-        let batch = folders.filter { pending.contains($0.key) }
-        pending.subtract(batch.keys)
+        let batch = order.filter(pending.contains).compactMap { id in folders[id].map { (id, $0) } }
+        pending.subtract(batch.map(\.0))
         guard !batch.isEmpty else { return }
-        active = Set(batch.keys)
+        active = Set(batch.map(\.0))
         let token = UUID()
         generation = token
         worker = Task { [weak self] in
@@ -67,18 +72,21 @@ final class WorktreeGitStatusStore {
         guard token == generation, folders[id] != nil else { return }
         active.remove(id)
         // A newer filesystem event wins over an in-flight result.
-        guard !pending.contains(id) else { return }
+        guard !pending.contains(id), results[id] != status else { return }
         results[id] = status
     }
 }
 
 private enum GitStatusBatch {
     /// This nonisolated async function and its child tasks execute off the main actor.
-    static func read(_ folders: [String: URL],
+    /// Process launches dominate; a few more than four overlap well on modern Macs.
+    static let concurrency = min(8, max(4, ProcessInfo.processInfo.activeProcessorCount / 2))
+
+    static func read(_ folders: [(String, URL)],
                      onResult: @escaping @Sendable (String, GitStatusResult) async -> Void) async {
         await withTaskGroup(of: (String, GitStatusResult).self) { group in
-            var remaining = folders.sorted { $0.key < $1.key }.makeIterator()
-            for _ in 0..<min(4, folders.count) {
+            var remaining = folders.makeIterator()
+            for _ in 0..<min(concurrency, folders.count) {
                 guard let (id, folder) = remaining.next() else { break }
                 group.addTask { (id, GitStatusReader().read(at: folder)) }
             }

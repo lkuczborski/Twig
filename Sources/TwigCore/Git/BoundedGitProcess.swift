@@ -8,14 +8,38 @@ struct GitProcessOutput {
 
 /// A small synchronous runner for background callers. Both pipes are nonblocking,
 /// and a separate process group lets a deadline also stop inherited child processes.
+/// `/usr/bin/git` is a developer-tools shim that runs `xcrun` before every Git
+/// command. Resolving the selected toolchain's Git once removes that launch cost
+/// from each of the several commands per status read. The shim performs the same
+/// lookup itself, so the selected binary is the one it would have run.
+enum GitExecutable {
+    static let shim = "/usr/bin/git"
+    static let path: String = resolve()
+
+    static func resolve() -> String {
+        var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GIT_") }
+        environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+        guard let result = BoundedGitProcess.run(executable: "/usr/bin/xcrun", arguments: ["--find", "git"],
+                                                 environment: environment,
+                                                 deadline: ContinuousClock.now.advanced(by: .seconds(5)),
+                                                 maximumOutputBytes: 4_096),
+              result.exitCode == 0 else { return shim }
+        let path = String(decoding: result.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard path.hasPrefix("/"), path.hasSuffix("/git"), !path.contains("\n"),
+              FileManager.default.isExecutableFile(atPath: path) else { return shim }
+        return path
+    }
+}
+
 enum BoundedGitProcess {
     static func run(
-        executable: String = "/usr/bin/git",
+        executable: String = GitExecutable.path,
         arguments: [String],
         environment: [String: String],
         input: Data = Data(),
         deadline: ContinuousClock.Instant,
-        maximumOutputBytes: Int
+        maximumOutputBytes: Int,
+        capturesStandardError: Bool = false
     ) -> GitProcessOutput? {
         guard maximumOutputBytes >= 0, !Task.isCancelled, ContinuousClock.now < deadline else { return nil }
         var outputPipe: [Int32] = [0, 0]
@@ -39,7 +63,8 @@ enum BoundedGitProcess {
         defer { posix_spawn_file_actions_destroy(&actions); posix_spawnattr_destroy(&attributes) }
         posix_spawn_file_actions_adddup2(&actions, inputPipe[0], STDIN_FILENO)
         posix_spawn_file_actions_adddup2(&actions, outputPipe[1], STDOUT_FILENO)
-        posix_spawn_file_actions_adddup2(&actions, null, STDERR_FILENO)
+        // Error text is captured only where it is shown to a person, such as a failed removal.
+        posix_spawn_file_actions_adddup2(&actions, capturesStandardError ? outputPipe[1] : null, STDERR_FILENO)
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
         posix_spawnattr_setpgroup(&attributes, 0)
 

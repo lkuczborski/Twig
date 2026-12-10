@@ -20,7 +20,7 @@ final class TwigAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
 #if TWIG_PREVIEW
-        NSApp.setActivationPolicy(.regular)
+        NSApp.setActivationPolicy(PreviewEnvironment.showsWindow ? .regular : .accessory)
 #else
         NSApp.setActivationPolicy(.accessory)
 #endif
@@ -28,7 +28,7 @@ final class TwigAppDelegate: NSObject, NSApplicationDelegate {
         menuController = controller
         installMainMenu(controller: controller)
 #if TWIG_PREVIEW
-        controller.showPreview()
+        if PreviewEnvironment.showsWindow { controller.showPreview() }
 #endif
         if !store.preferences.hasCompletedWelcome { controller.showWelcome() }
     }

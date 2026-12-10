@@ -12,13 +12,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/twig-menu.png" width="360" alt="Twig showing date-grouped Activity, project types, editor icons, and local Git change and conflict indicators">
-  <br><sub>Actual native interface with demonstration repositories, captured with CleanShot X on macOS 27.2.</sub>
+  <img src="docs/assets/twig-menu.png" width="360" alt="Twig grouping worktrees by project, with icons for the coding agent that created each one, editor icons, a merge conflict, and two merged worktrees">
+  <br><sub>Twig interface</sub>
 </p>
 
 ## Pick up where you left off
 
-Press **Control–Shift–T**, type a few letters, and open the worktree you need. Twig finds your Codex worktrees automatically, lets you add other local Git repositories, and detects the right editor and project target for each checkout.
+Press **Control–Shift–T**, type a few letters, and open the worktree you need. Twig finds worktrees from Codex, Claude Code, Grok Build, Devin Desktop and other coding agents automatically, lets you add other local Git repositories, and detects the right editor and project target for each checkout.
 
 **Twig v0.2** makes that everyday workflow faster:
 
@@ -27,10 +27,32 @@ Press **Control–Shift–T**, type a few letters, and open the worktree you nee
 - **Recognize your work.** See project types, destination-editor icons, and recorded last-opened times alongside branch names. Add searchable personal labels; long branches keep their distinctive endings visible.
 - **See local Git status.** Spot changed files, unresolved conflicts, and commits ahead or behind the locally known upstream. Checks run in the background without fetching; unavailable status never implies a clean checkout.
 - **Choose your tools.** Open once in another supported installed editor, save an editor for a whole repository, or open Apple's Terminal in the selected worktree. Individual worktree choices still take priority.
-- **Bring your repositories.** Add a local checkout or bare Git repository to discover its existing worktrees alongside Codex. Unavailable sources stay visible in Settings; removing a source leaves its files on disk.
+- **Bring your repositories.** Add a local checkout or bare Git repository to discover its existing worktrees alongside your agents' worktrees. Unavailable sources stay visible in Settings; removing a source leaves its files on disk.
 - **Get started quickly.** Welcome shows a scrollable list of discovered worktrees, explains the shortcut, and offers optional launch at login. Reopen it from Settings at any time.
 
 Twig still opens the project itself—including Xcode workspaces and nested project targets—rather than making you find it inside a folder. Every automatic suggestion has an explanation and can be overridden.
+
+## Works with your coding agents
+
+Twig finds worktrees from all the major coding agents automatically. Each row shows a small icon of the tool that created it.
+
+| Agent | Where Twig looks |
+| --- | --- |
+| Codex | `~/.codex/worktrees` or `$CODEX_HOME/worktrees` |
+| Claude Code | `<repository>/.claude/worktrees`, for repositories listed in `~/.claude/projects` |
+| Grok Build (formerly Cursor) | `~/.grok/worktrees` and `~/.cursor/worktrees` |
+| Devin Desktop (formerly Windsurf) | `~/.windsurf/worktrees` |
+| Antigravity | `~/.gemini/antigravity/worktrees` |
+| Conductor | `~/conductor/workspaces` |
+| T3 Code | `~/.t3/worktrees` or `$T3CODE_HOME/worktrees` |
+| OpenCode | `~/.local/share/opencode/worktree` or under `$XDG_DATA_HOME` |
+| Plain `git worktree` | Any other linked worktree of a repository Twig already knows |
+
+Turn any source off in **Settings → Agent worktrees**. Discovery reads Git metadata and folder names only. It never opens agent conversations or session logs.
+
+## Clean up merged worktrees
+
+Twig shows which clean worktrees are already merged into `main` or `master`. Filter the list to those, then delete one or all of them after a confirmation. Git itself refuses to remove anything with uncommitted changes, and branches are kept. Details are in [agent worktrees and cleanup](docs/features/agent-worktrees-and-cleanup.md).
 
 ## Install
 
@@ -71,7 +93,7 @@ Twig reads local Git metadata and inspects project structure and small configura
 | Project evidence | Examples of suggested editors |
 | --- | --- |
 | Xcode projects, workspaces, Swift packages | Xcode |
-| VS Code workspaces and editor metadata | Visual Studio Code, Cursor, Windsurf, Zed |
+| VS Code workspaces and editor metadata | Visual Studio Code, Grok Build, Devin Desktop, Zed |
 | JetBrains metadata and language manifests | IntelliJ IDEA, PyCharm, WebStorm, GoLand, CLion, RustRover, PhpStorm, RubyMine |
 | Android, Flutter, .NET, game projects | Android Studio, Rider |
 | R projects and other source folders | RStudio or an installed general editor |
@@ -84,7 +106,7 @@ Activity uses gray date headings and spacing to separate work without extra rule
 
 Filesystem events invalidate cached results. When Twig's views are hidden, changes wait without rescanning; unchanged openings reuse cached results. Manual refresh remains available.
 
-**Local. Private. Yours.** No account, analytics, or cloud service. Twig does not read Codex conversations or credentials. Pins, labels, editor choices, and discovery sources are saved locally; labels do not rename Git branches or folders.
+**Local. Private. Yours.** No account, analytics, or cloud service. Twig does not read agent conversations, session logs, or credentials. It changes files only when you confirm a worktree deletion, and that keeps the branch. Pins, labels, editor choices, and discovery sources are saved locally; labels do not rename Git branches or folders.
 
 ## Build from source
 

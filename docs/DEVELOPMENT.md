@@ -18,13 +18,13 @@ The same command is wired to the Codex **Run** button. It builds and signs a loc
 ./script/build_and_run.sh --build    # Build a local app bundle without launching
 ./script/build_and_run.sh --verify   # Build, launch, check the process
 ./script/build_and_run.sh --preview  # Development window with the same menu UI
-./script/build_and_run.sh --demo-details # Isolated fixtures for row details
+./script/build_and_run.sh --demo-details # Real menu-bar app with isolated fixtures
 ./script/test.sh                     # Swift Testing fixture suite
 ```
 
 Optional `--debug`, `--logs`, and `--telemetry` modes are supported by the run script. The toolchain helper honors `DEVELOPER_DIR` and `TWIG_SDK_PATH`; it can use separately installed Command Line Tools when Xcode is not configured. A CLT SDK compatibility fallback is documented in the helper. The development app bundle is ad-hoc signed. Distribution builds use the separate Developer ID signing and notarization workflow in [RELEASING.md](RELEASING.md).
 
-`--demo-details` creates fresh repositories and separate Twig preferences under `dist/demos`, then opens the native preview. Its real Git fixtures include a clean Swift package, modified and untracked files, a local upstream with an ahead commit, and an unresolved merge conflict with ahead/behind counts. Saved successful-open ages range from recent to a day ago, and Website has no open history. No network or personal projects/preferences are used. The [feature notes](features/WORKTREE_DETAILS.md) describe the exact cases and completed checks. These features are included in the refreshed v0.2, build 3.
+`--demo-details` creates fresh repositories and separate Twig preferences under `dist/demos`, then launches the ordinary menu-bar app with that data, so captures show the real panel. Set `TWIG_PREVIEW_WINDOW=1` to open the fixed development window instead, for example for automated captures. Its real Git fixtures include a clean Swift package, modified and untracked files, a local upstream with an ahead commit, and an unresolved merge conflict with ahead/behind counts. Saved successful-open ages range from recent to a day ago, and Website has no open history. No network or personal projects/preferences are used. The [feature notes](features/WORKTREE_DETAILS.md) describe the exact cases and completed checks. These features are included in the refreshed v0.2, build 3.
 
 The generator stores Foundation-compatible canonical preference keys, including macOS temporary aliases such as `/private/tmp` → `/tmp`. This keeps pins, labels, and open history attached to their discovered checkout IDs even when the development worktree lives under a temporary directory.
 

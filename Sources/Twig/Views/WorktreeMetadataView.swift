@@ -2,13 +2,26 @@ import SwiftUI
 import TwigCore
 
 /// One secondary line, with lower-priority context removed before branch identity or conflicts.
+/// The creating tool appears as a small leading icon rather than text.
 struct WorktreeMetadataView: View {
     let identity: String?
+    var source: WorktreeSource? = nil
+    var sourceIcon: NSImage? = nil
     let projectType: String?
     let opened: String?
     let git: WorktreeGitSummary
 
     var body: some View {
+        HStack(spacing: 5) {
+            if let source, source.badge != nil {
+                WorktreeSourceIcon(source: source, image: sourceIcon, size: 16)
+            }
+            lines
+        }
+        .frame(maxWidth: .infinity, minHeight: 16, maxHeight: 16, alignment: .leading)
+    }
+
+    private var lines: some View {
         ViewThatFits(in: .horizontal) {
             metadata(context: joined(identity, projectType, opened), includeSync: true)
                 .fixedSize(horizontal: true, vertical: false)
@@ -42,6 +55,9 @@ struct WorktreeMetadataView: View {
                 if git.hasConflicts {
                     Label(primary, systemImage: "exclamationmark.triangle.fill")
                         .labelStyle(.titleAndIcon).foregroundStyle(.red).fixedSize()
+                } else if git.isMerged {
+                    Label(primary, systemImage: "checkmark.circle.fill")
+                        .labelStyle(.titleAndIcon).foregroundStyle(.green).fixedSize()
                 } else {
                     Text(primary).monospacedDigit().fixedSize()
                 }
@@ -64,8 +80,11 @@ struct WorktreeGitSummary {
     let fallback: String
     let description: String
     let hasConflicts: Bool
+    /// Clean, with its own work already in an integration branch.
+    let isMerged: Bool
 
     init(_ result: GitStatusResult?) {
+        isMerged = { if case .available(let status) = result { status.isClean && status.mergedInto != nil } else { false } }()
         guard let result else {
             primary = nil
             sync = nil
@@ -87,6 +106,8 @@ struct WorktreeGitSummary {
                 primary = "\(status.conflictedFileCount) conflict\(status.conflictedFileCount == 1 ? "" : "s")"
             } else if status.changedFileCount > 0 {
                 primary = "\(status.changedFileCount) changed"
+            } else if status.mergedInto != nil {
+                primary = "Merged"
             } else {
                 primary = nil
             }
@@ -100,6 +121,7 @@ struct WorktreeGitSummary {
             if hasConflicts {
                 details.append("\(status.conflictedFileCount) conflicted file\(status.conflictedFileCount == 1 ? "" : "s")")
             }
+            if let base = status.mergedInto { details.append("Merged into \(base)") }
             if let ahead = status.aheadCount, let behind = status.behindCount {
                 details.append("\(ahead) ahead, \(behind) behind the locally known upstream (no fetch)")
             } else {

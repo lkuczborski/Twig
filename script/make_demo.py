@@ -147,6 +147,66 @@ navigation = worktree(atlas, "navigation", "fix/sidebar-keyboard-navigation")
 accessibility = worktree(atlas, "accessibility", "feature/voiceover-support")
 design = worktree(grove, "design", "feature/native-settings")
 homepage = worktree(website, "homepage", "refresh/autumn-homepage")
+agent_worktrees = []
+
+if mode in ("--demo", "--demo-details"):
+    # Other agents' layouts, discovered because the demo root acts as the home
+    # folder. The two Website worktrees are merged into its main, so they are
+    # safe to delete; the Atlas and Grove ones carry unmerged commits.
+    grok = root / ".grok" / "worktrees" / "Website" / "k3p9"
+    grok.parent.mkdir(parents=True)
+    git(website, "worktree", "add", "-q", "-b", "fix/footer-links", str(grok))
+    (grok / "README.md").write_text("# Website\nA sample project for Twig previews.\n\nFooter links fixed.\n")
+    git(grok, "commit", "-qam", "Fix footer links")
+    git(website, "merge", "-q", "--ff-only", "fix/footer-links")
+
+    grok_grove = root / ".grok" / "worktrees" / "Grove" / "m4t8"
+    grok_grove.parent.mkdir(parents=True)
+    git(grove, "worktree", "add", "-q", "-b", "feature/dark-mode", str(grok_grove))
+    (grok_grove / "Sources" / "Grove" / "Theme.swift").write_text('let prefersDark = true\n')
+    git(grok_grove, "add", ".")
+    git(grok_grove, "commit", "-qm", "Add a dark theme")
+
+    claude = website / ".claude" / "worktrees" / "calm-harbor"
+    (website / ".claude" / "worktrees").mkdir(parents=True)
+    (website / ".git" / "info").mkdir(exist_ok=True)
+    (website / ".git" / "info" / "exclude").write_text(".claude/\n")
+    git(website, "worktree", "add", "-q", "-b", "claude/press-page", str(claude))
+    (claude / "press.html").write_text("<h1>Press</h1>\n")
+    git(claude, "add", "press.html")
+    git(claude, "commit", "-qm", "Add a press page")
+    git(website, "merge", "-q", "--squash", "claude/press-page")
+    git(website, "commit", "-qm", "Add a press page (squashed)")
+    claude_atlas = atlas / ".claude" / "worktrees" / "quiet-meadow"
+    (atlas / ".claude" / "worktrees").mkdir(parents=True)
+    (atlas / ".git" / "info").mkdir(exist_ok=True)
+    (atlas / ".git" / "info" / "exclude").write_text(".claude/\n")
+    git(atlas, "worktree", "add", "-q", "-b", "claude/map-annotations", str(claude_atlas))
+    (claude_atlas / "Sources" / "Atlas" / "Annotations.swift").write_text('struct Annotation { let title: String }\n')
+    git(claude_atlas, "add", ".")
+    git(claude_atlas, "commit", "-qm", "Add map annotations")
+
+    # Claude Code names its project folders by replacing non-alphanumerics with "-".
+    for folder in (claude, claude_atlas):
+        encoded = "".join(c if c.isascii() and c.isalnum() else "-" for c in preference_path(folder))
+        (root / ".claude" / "projects" / encoded).mkdir(parents=True)
+    # One unmerged worktree each for more agents, so every kind of row icon appears.
+    def agent_worktree(parent, repo, branch, file_name, text):
+        folder = root / parent
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        git(repo, "worktree", "add", "-q", "-b", branch, str(folder))
+        (folder / file_name).write_text(text)
+        git(folder, "add", ".")
+        git(folder, "commit", "-qm", f"Start {branch}")
+        return folder
+
+    devin = agent_worktree(".windsurf/worktrees/Atlas/amber-fjord", atlas, "devin/offline-tiles",
+                           "OfflineTiles.md", "# Offline tiles\nCache map tiles for flights.\n")
+    t3 = agent_worktree(".t3/worktrees/Grove/t3code-4f2a", grove, "t3code/plant-search",
+                        "Search.md", "# Plant search\nFuzzy matching for plant names.\n")
+    opencode = agent_worktree(".local/share/opencode/worktree/9c1e7a/brisk-lantern", website, "opencode/newsletter-form",
+                              "newsletter.html", "<form>Subscribe</form>\n")
+    agent_worktrees = [grok, claude, claude_atlas, grok_grove, devin, t3, opencode]
 
 if mode in ("--demo-details", "--demo-activity"):
     # Two actual changes: one modified tracked source and one untracked file.
@@ -181,7 +241,7 @@ if mode in ("--demo-details", "--demo-activity"):
 now = time.time() * 1000
 last_opened = {
     preference_path(folder): now + 10000 - index * 1000
-    for index, folder in enumerate([search, navigation, accessibility, design, homepage])
+    for index, folder in enumerate([search, navigation, accessibility, design, homepage, *agent_worktrees])
 }
 if mode == "--demo-details":
     last_opened = {

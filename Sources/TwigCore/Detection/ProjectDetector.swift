@@ -255,8 +255,8 @@ private struct Suggestions {
         if entry.isDirectory {
             switch entry.lowerName {
             case ".vscode": add(.vscode, entry.parent, "VS Code folder", reason, 97)
-            case ".cursor": add(.cursor, entry.parent, "Cursor folder", reason, 97)
-            case ".windsurf": add(.windsurf, entry.parent, "Windsurf folder", reason, 97)
+            case ".cursor": add(.cursor, entry.parent, "Grok Build folder", reason, 97)
+            case ".windsurf": add(.windsurf, entry.parent, "Devin Desktop folder", reason, 97)
             case ".zed": add(.zed, entry.parent, "Zed folder", reason, 97)
             case ".fleet": add(.fleet, entry.parent, "Fleet folder", reason, 97)
             case ".nova": add(.nova, entry.parent, "Nova folder", reason, 97)
@@ -272,8 +272,8 @@ private struct Suggestions {
         default: break
         }
         switch entry.lowerName {
-        case ".cursorrules": add(.cursor, entry.parent, "Cursor folder", reason, 97)
-        case ".windsurfrules": add(.windsurf, entry.parent, "Windsurf folder", reason, 97)
+        case ".cursorrules": add(.cursor, entry.parent, "Grok Build folder", reason, 97)
+        case ".windsurfrules": add(.windsurf, entry.parent, "Devin Desktop folder", reason, 97)
         default: break
         }
     }
