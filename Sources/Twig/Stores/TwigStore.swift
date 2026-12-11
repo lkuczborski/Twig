@@ -305,17 +305,22 @@ final class TwigStore {
     }
 
     /// Stages a confirmation. Only worktrees that are safe right now are included.
-    func requestDeletion(_ candidates: [ScannedWorktree]) {
-        guard deletion?.isRunning != true else { return }
+    /// Stages these candidates in place of any earlier request. Returns false, staging
+    /// nothing, when none is safe now, so a caller never confirms someone else's request.
+    @discardableResult
+    func requestDeletion(_ candidates: [ScannedWorktree]) -> Bool {
+        guard deletion?.isRunning != true else { return false }
         let safe = candidates.filter(isSafeToDelete)
         guard !safe.isEmpty else {
+            deletion = nil
             errorMessage = candidates.first.map { deletionEligibility($0).explanation } ?? nil
-            return
+            return false
         }
         let subject = safe.count == 1 ? displayTitle(for: safe[0])
             : "\(safe.count) merged worktrees"
         deletion = WorktreeDeletion(ids: safe.map(\.id), subject: subject,
                                     branches: safe.compactMap(\.worktree.branch))
+        return true
     }
 
     func cancelDeletion() {

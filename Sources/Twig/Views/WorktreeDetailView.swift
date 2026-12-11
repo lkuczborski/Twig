@@ -57,8 +57,8 @@ struct WorktreeDetailView: View {
                         }
                         .confirmationDialog("Delete “\(store.displayTitle(for: item))”?", isPresented: $confirmDeletion) {
                             Button("Delete Worktree", role: .destructive) {
-                                store.requestDeletion([item])
-                                Task { await store.confirmDeletion() }
+                                // Confirm only this worktree: if it is no longer safe, nothing is staged.
+                                if store.requestDeletion([item]) { Task { await store.confirmDeletion() } }
                             }
                             Button("Cancel", role: .cancel) {}
                         } message: {
