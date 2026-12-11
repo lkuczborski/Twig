@@ -33,4 +33,4 @@ Twig v0.2 brings faster navigation, useful project and Git context, personal org
 
 Quit Twig, unzip the download, and move **Twig.app** to **Applications**, replacing the previous copy. Your preferences are preserved. Twig lives in the menu bar and has no Dock icon. Liquid Glass is available on macOS 26 and later; earlier versions use native translucent material. Updates are installed manually.
 
-Twig remains local, with no account, analytics, cloud service, or conversation indexing. Automatic updates, remote PR/CI status, and worktree cleanup are future work. See the [roadmap](https://github.com/lkuczborski/Twig/blob/v0.2/docs/ROADMAP.md) and [verification notes](https://github.com/lkuczborski/Twig/blob/v0.2/docs/VERIFICATION.md) for scope and validation details.
+Twig remains local, with no account, analytics, cloud service, or conversation indexing. Automatic updates, remote PR/CI status, and worktree cleanup are not included. See the [verification notes](https://github.com/lkuczborski/Twig/blob/v0.2/docs/VERIFICATION.md) for validation details.
