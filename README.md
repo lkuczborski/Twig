@@ -110,7 +110,7 @@ Filesystem events invalidate cached results. When Twig's views are hidden, chang
 
 ## Build from source
 
-Develop with **Xcode 27.1 or 27.2**. CI checks Xcode 27.1; the release workflow pins Xcode 27.2. The app runs on macOS 14 or later and has no third-party package dependencies.
+Develop with **Xcode 27.1 or 27.2**. CI and the release workflow both use Xcode 27.2. The app runs on macOS 14 or later and has no third-party package dependencies.
 
 ```sh
 git clone https://github.com/lkuczborski/Twig.git
