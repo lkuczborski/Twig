@@ -7,6 +7,7 @@
 <p align="center">A small native macOS menu-bar app for getting back to the right project in the right editor.</p>
 <p align="center">
   <a href="https://github.com/lkuczborski/Twig/releases/download/v0.3/Twig-v0.3-macos-universal.zip">Download v0.3</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
   <a href="docs/ROADMAP.md">Roadmap</a> ·
   <a href="LICENSE">MIT License</a>
 </p>
