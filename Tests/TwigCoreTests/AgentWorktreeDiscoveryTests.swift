@@ -18,6 +18,26 @@ struct AgentWorktreeDiscoveryTests {
         #expect(ClaudeProjectLocator.encode("/Users/a b/.claude/x_y") == "-Users-a-b--claude-x-y")
     }
 
+    @Test func decodedClaudeRepositoriesAreReusedUntilAProjectFolderChanges() throws {
+        let home = try AgentHome()
+        defer { home.remove() }
+        let first = try home.repository("Dev/First")
+        try home.claudeProject(for: first)
+        let locator = ClaudeProjectLocator(projects: home.root.appendingPathComponent(".claude/projects"), home: home.root)
+        let cache = RepositoryRootCache()
+        let now = Date()
+        #expect(locator.cachedRepositoryRoots(in: cache, now: now).map(\.lastPathComponent) == ["First"])
+        // Removing the repository alone does not change the projects folder: the answer is reused.
+        try FileManager.default.removeItem(at: first)
+        #expect(locator.cachedRepositoryRoots(in: cache, now: now).map(\.lastPathComponent) == ["First"])
+        // Until it is too old,
+        #expect(locator.cachedRepositoryRoots(in: cache, now: now.addingTimeInterval(301)).isEmpty)
+        // or a project folder is added.
+        let second = try home.repository("Dev/Second")
+        try home.claudeProject(for: second)
+        #expect(locator.cachedRepositoryRoots(in: cache, now: now.addingTimeInterval(301)).map(\.lastPathComponent) == ["Second"])
+    }
+
     @Test func claudeProjectDecodingNeverEntersPrivacyGuardedOrNetworkFolders() throws {
         let home = try AgentHome()
         defer { home.remove() }
