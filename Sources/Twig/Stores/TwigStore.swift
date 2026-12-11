@@ -60,6 +60,7 @@ final class TwigStore {
         preferencesURL = PreviewEnvironment.preferencesURL ?? preferencesURL
 #endif
         persistence = FilePreferencesStore(storageURL: preferencesURL)
+        gitStatusStore.displayOrder = { [unowned self] in visibleItems.map(\.id) }
         do { preferences = try persistence.load() }
         catch {
             preferencesNeedRecovery = true

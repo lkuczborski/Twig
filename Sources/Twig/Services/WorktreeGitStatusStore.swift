@@ -10,8 +10,11 @@ final class WorktreeGitStatusStore {
     /// Changes whenever any result changes; cheap to compare in derived caches.
     @ObservationIgnored private(set) var revision = 0
     @ObservationIgnored private var folders: [String: StatusTarget] = [:]
-    /// Display order, so the rows a person sees first get their status first.
+    /// Scan order, the fallback for checkouts the menu does not show.
     @ObservationIgnored private var order: [String] = []
+    /// The menu's current row order, read when work is scheduled, so the rows a
+    /// person sees first (pins, recent opens, project groups) get their status first.
+    @ObservationIgnored var displayOrder: (() -> [String])?
     @ObservationIgnored private var pending: Set<String> = []
     @ObservationIgnored private var active: Set<String> = []
     @ObservationIgnored private var isVisible = false
@@ -53,7 +56,9 @@ final class WorktreeGitStatusStore {
 
     private func schedule() {
         guard isVisible, worker == nil, !pending.isEmpty else { return }
-        let batch = order.filter(pending.contains).compactMap { id in folders[id].map { (id, $0) } }
+        var seen: Set<String> = []
+        let batch = ((displayOrder?() ?? []) + order).filter { pending.contains($0) && seen.insert($0).inserted }
+            .compactMap { id in folders[id].map { (id, $0) } }
         pending.subtract(batch.map(\.0))
         guard !batch.isEmpty else { return }
         active = Set(batch.map(\.0))
