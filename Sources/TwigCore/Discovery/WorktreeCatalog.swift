@@ -75,7 +75,11 @@ public struct WorktreeCatalog: Sendable {
 
         if enabled.contains(.claudeCode) || enabled.contains(.git), !Task.isCancelled {
             let projects = locations.claudeProjects.standardizedFileURL.resolvingSymlinksInPath()
-            let repositories = ClaudeProjectLocator(projects: projects, home: locations.home).cachedRepositoryRoots()
+            let claude = ClaudeProjectLocator(projects: projects, home: locations.home).cachedRepositoryRoots()
+            let repositories = claude.roots
+            if claude.skipped > 0 {
+                warnings.append("\(claude.skipped) of the oldest Claude Code projects were not checked for worktrees. Add their repositories in Settings to include them.")
+            }
             if FileManager.default.fileExists(atPath: projects.deletingLastPathComponent().path) {
                 discoveryRoots.append(DiscoveryRoot(folder: projects, maximumDepth: 0))
             }

@@ -26,16 +26,37 @@ struct AgentWorktreeDiscoveryTests {
         let locator = ClaudeProjectLocator(projects: home.root.appendingPathComponent(".claude/projects"), home: home.root)
         let cache = RepositoryRootCache()
         let now = Date()
-        #expect(locator.cachedRepositoryRoots(in: cache, now: now).map(\.lastPathComponent) == ["First"])
+        #expect(locator.cachedRepositoryRoots(in: cache, now: now).roots.map(\.lastPathComponent) == ["First"])
         // Removing the repository alone does not change the projects folder: the answer is reused.
         try FileManager.default.removeItem(at: first)
-        #expect(locator.cachedRepositoryRoots(in: cache, now: now).map(\.lastPathComponent) == ["First"])
+        #expect(locator.cachedRepositoryRoots(in: cache, now: now).roots.map(\.lastPathComponent) == ["First"])
         // Until it is too old,
-        #expect(locator.cachedRepositoryRoots(in: cache, now: now.addingTimeInterval(301)).isEmpty)
+        #expect(locator.cachedRepositoryRoots(in: cache, now: now.addingTimeInterval(301)).roots.isEmpty)
         // or a project folder is added.
         let second = try home.repository("Dev/Second")
         try home.claudeProject(for: second)
-        #expect(locator.cachedRepositoryRoots(in: cache, now: now.addingTimeInterval(301)).map(\.lastPathComponent) == ["Second"])
+        #expect(locator.cachedRepositoryRoots(in: cache, now: now.addingTimeInterval(301)).roots.map(\.lastPathComponent) == ["Second"])
+    }
+
+    @Test func recentClaudeProjectsAreDecodedFirstAndLimitsAreReported() throws {
+        let home = try AgentHome()
+        defer { home.remove() }
+        let old = try home.repository("Dev/Aardvark")
+        let recent = try home.repository("Dev/Zebra")
+        try home.claudeProject(for: old)
+        try home.claudeProject(for: recent)
+        let projects = home.root.appendingPathComponent(".claude/projects")
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -86_400)],
+                                              ofItemAtPath: projects.appendingPathComponent(ClaudeProjectLocator.encode(old.path)).path)
+        var locator = ClaudeProjectLocator(projects: projects, home: home.root)
+        locator.maximumProjects = 1
+        let result = locator.repositoryRoots()
+        // Alphabetical order would have kept Aardvark; the recently used project wins.
+        #expect(result.roots.map(\.lastPathComponent) == ["Zebra"])
+        #expect(result.skipped == 1)
+        locator.maximumProjects = 10
+        locator.maximumListingsPerProject = 1
+        #expect(locator.repositoryRoots().skipped == 2)
     }
 
     @Test func claudeProjectDecodingNeverEntersPrivacyGuardedOrNetworkFolders() throws {
