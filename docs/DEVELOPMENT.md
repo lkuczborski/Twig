@@ -88,4 +88,4 @@ swift run TwigInspect                  # Inspect local metadata without opening 
 swift run TwigInspect --codex-home /path/to/codex
 ```
 
-See [architecture](ARCHITECTURE.md), [roadmap](ROADMAP.md), and [verification](VERIFICATION.md) for design decisions, remaining work, and what has been validated.
+See [architecture](ARCHITECTURE.md) and [verification](VERIFICATION.md) for design decisions and what has been validated.
