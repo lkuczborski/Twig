@@ -7,7 +7,7 @@ Twig discovers worktrees created by the major coding agents and editors, not onl
 | Source | Location searched | Notes |
 | --- | --- | --- |
 | Codex | `<codexHome>/worktrees/<id>/<repo>` | Unchanged; Codex home comes from Settings, then `CODEX_HOME`, then `~/.codex`. |
-| Claude Code | `<repo>/.claude/worktrees/<name>` | Repositories are found by decoding the folder names in `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR/projects`). Session files inside those folders are never opened. |
+| Claude Code | `<repo>/.claude/worktrees/<name>` | Repositories are found by decoding the folder names in `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR/projects`). Session files inside those folders are never opened. Folders macOS asks permission for (Desktop, Documents, Downloads, iCloud Drive and similar) and network or removable volumes are not entered; add such a repository in Settings to see its worktrees. |
 | Grok Build (formerly Cursor) | `~/.grok/worktrees/<repo>/<name>` and `~/.cursor/worktrees/<repo>/<name>` | The `~/.grok` folder is from the [Grok Build docs](https://docs.grok.com/build/agents-window/configuration/worktrees). Worktrees made before the November 2026 rename stay in `~/.cursor`. |
 | Devin Desktop (formerly Windsurf) | `~/.windsurf/worktrees/<repo>/<name>` | The [Devin Local docs](https://docs.devin.ai/desktop/devin-local/worktrees.md) still use this folder after the June 2026 rename. |
 | Antigravity | `~/.gemini/antigravity/worktrees/<project>/<name>` | Taken from third-party write-ups and not checked against an installed Antigravity. |
