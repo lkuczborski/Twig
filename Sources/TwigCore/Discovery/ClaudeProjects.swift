@@ -45,6 +45,22 @@ struct ClaudeProjectLocator {
         return roots
     }
 
+    /// Repository roots, reused while the projects folder is unchanged. Decoding lists
+    /// many directories, and a refresh runs whenever a known checkout changes, so it is
+    /// redone only when a project folder is added or removed, or after `maximumAge`
+    /// (a project folder created after its name was decoded is then found too).
+    func cachedRepositoryRoots(in cache: RepositoryRootCache = .shared, maximumAge: TimeInterval = 300,
+                               now: Date = Date()) -> [URL] {
+        let modified = (try? FileManager.default.attributesOfItem(atPath: projects.path)[.modificationDate]) as? Date
+        let key = "\(projects.standardizedFileURL.path)\n\(home.standardizedFileURL.path)\n"
+            + (modified.map { String($0.timeIntervalSinceReferenceDate) } ?? "missing")
+        if let roots = cache.roots(for: key, notBefore: now.addingTimeInterval(-maximumAge)) { return roots }
+        let roots = repositoryRoots()
+        // A cancelled scan may have stopped early; never keep a partial answer.
+        if !Task.isCancelled { cache.store(roots, for: key, at: now) }
+        return roots
+    }
+
     static func encode(_ path: String) -> String {
         String(decoding: path.utf16.map { unit -> UInt16 in
             switch unit {
@@ -123,5 +139,26 @@ struct ClaudeProjectLocator {
             var directory: ObjCBool = false
             return FileManager.default.fileExists(atPath: url.path, isDirectory: &directory) && directory.boolValue
         }
+    }
+}
+
+/// The last decoded repository roots for each projects folder and its state.
+final class RepositoryRootCache: @unchecked Sendable {
+    static let shared = RepositoryRootCache()
+    private var entries: [String: (roots: [URL], stored: Date)] = [:]
+    private let lock = NSLock()
+
+    func roots(for key: String, notBefore oldest: Date) -> [URL]? {
+        lock.lock(); defer { lock.unlock() }
+        guard let entry = entries[key], entry.stored >= oldest else { return nil }
+        return entry.roots
+    }
+
+    func store(_ roots: [URL], for key: String, at date: Date) {
+        lock.lock(); defer { lock.unlock() }
+        // Keys include the folder's modification date, so older states are dropped.
+        let prefix = key.split(separator: "\n").prefix(2).joined(separator: "\n") + "\n"
+        entries = entries.filter { !$0.key.hasPrefix(prefix) }
+        entries[key] = (roots, date)
     }
 }

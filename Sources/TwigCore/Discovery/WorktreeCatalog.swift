@@ -75,7 +75,7 @@ public struct WorktreeCatalog: Sendable {
 
         if enabled.contains(.claudeCode) || enabled.contains(.git), !Task.isCancelled {
             let projects = locations.claudeProjects.standardizedFileURL.resolvingSymlinksInPath()
-            let repositories = ClaudeProjectLocator(projects: projects, home: locations.home).repositoryRoots()
+            let repositories = ClaudeProjectLocator(projects: projects, home: locations.home).cachedRepositoryRoots()
             if FileManager.default.fileExists(atPath: projects.deletingLastPathComponent().path) {
                 discoveryRoots.append(DiscoveryRoot(folder: projects, maximumDepth: 0))
             }
