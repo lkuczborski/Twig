@@ -6,7 +6,7 @@
 <p align="center"><strong>Your worktrees. One shortcut away.</strong></p>
 <p align="center">A small native macOS menu-bar app for getting back to the right project in the right editor.</p>
 <p align="center">
-  <a href="https://github.com/lkuczborski/Twig/releases/download/v0.2/Twig-v0.2-macos-universal.zip">Download v0.2</a> ·
+  <a href="https://github.com/lkuczborski/Twig/releases/download/v0.3/Twig-v0.3-macos-universal.zip">Download v0.3</a> ·
   <a href="docs/ROADMAP.md">Roadmap</a> ·
   <a href="LICENSE">MIT License</a>
 </p>
@@ -20,7 +20,7 @@
 
 Press **Control–Shift–T**, type a few letters, and open the worktree you need. Twig finds worktrees from Codex, Claude Code, Grok Build, Devin Desktop and other coding agents automatically, lets you add other local Git repositories, and detects the right editor and project target for each checkout.
 
-**Twig v0.2** makes that everyday workflow faster:
+**Twig** makes that everyday workflow faster:
 
 - **Stay on the keyboard.** Use a configurable global shortcut, fuzzy search, arrow-key selection, and Return to open. Jump back to your previous worktree with **Shift–Command–Return**.
 - **Pick up recent work.** Activity groups worktrees into Today, weekdays from this week, Last week, and older dates. Switch to alphabetical Project groups in **Settings → Worktree list → Sort by**. Pins stay at the top, and your choice is saved.
@@ -56,17 +56,17 @@ Twig shows which clean worktrees are already merged into `main` or `master`. Fil
 
 ## Install
 
-1. [Download Twig v0.2](https://github.com/lkuczborski/Twig/releases/download/v0.2/Twig-v0.2-macos-universal.zip).
+1. [Download Twig v0.3](https://github.com/lkuczborski/Twig/releases/download/v0.3/Twig-v0.3-macos-universal.zip).
 2. Unzip it and move **Twig.app** to **Applications**.
 3. Open Twig. The welcome window introduces your worktrees; the branch symbol stays in your menu bar.
 
 **macOS 14 or later · Apple Silicon and Intel · Developer ID signed and notarized**
 
-Twig has no Dock icon. Liquid Glass is available on macOS 26 and later; earlier versions use native translucent material. Launch at login is optional and can be changed in Settings. [SHA-256 checksum](https://github.com/lkuczborski/Twig/releases/download/v0.2/Twig-v0.2-macos-universal.zip.sha256).
+Twig has no Dock icon. Liquid Glass is available on macOS 26 and later; earlier versions use native translucent material. Launch at login is optional and can be changed in Settings. [SHA-256 checksum](https://github.com/lkuczborski/Twig/releases/download/v0.3/Twig-v0.3-macos-universal.zip.sha256).
 
-**Updated v0.2 (0.2.0, build 3):** this download includes the worktree details, Activity date sections, and menu-bar refinements. If you downloaded v0.2 earlier, download it again. Quit Twig before replacing the app in Applications. Saved discovery settings, editor choices, pins, labels, and open history are preserved; the former grouping preference migrates to Activity or Project. New preferences default to Activity. Automatic updates are not yet included.
+**Upgrading:** quit Twig before replacing the app in Applications. Saved discovery settings, editor choices, pins, labels, and open history are preserved, and every agent source starts turned on. Automatic updates are not yet included.
 
-Read the [v0.2 release notes](docs/RELEASE_NOTES_v0.2.md).
+Read the [v0.3 release notes](docs/RELEASE_NOTES_v0.3.md). Earlier: [v0.2](docs/RELEASE_NOTES_v0.2.md), [v0.1](docs/RELEASE_NOTES_v0.1.md).
 
 ## Keyboard and actions
 
@@ -110,7 +110,7 @@ Filesystem events invalidate cached results. When Twig's views are hidden, chang
 
 ## Build from source
 
-Develop with **Xcode 27.1 or 27.2**. CI checks Xcode 27.1; the v0.2 release workflow pins Xcode 27.2. The app runs on macOS 14 or later and has no third-party package dependencies.
+Develop with **Xcode 27.1 or 27.2**. CI checks Xcode 27.1; the release workflow pins Xcode 27.2. The app runs on macOS 14 or later and has no third-party package dependencies.
 
 ```sh
 git clone https://github.com/lkuczborski/Twig.git

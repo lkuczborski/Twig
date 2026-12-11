@@ -13,20 +13,20 @@ Credentials stay in Keychain. Do not put passwords, certificates, private keys, 
 
 ## Build and verify
 
-Update `CFBundleShortVersionString` and `CFBundleVersion` in `Support/Info.plist`, then commit the release changes. The `v0.2` Git tag corresponds to bundle version `0.2.0`, build `3`. The original v0.2 download was build `2`; the owner explicitly requested republishing v0.2 with the approved refinements. The earlier v0.1 release used Xcode 27.1; v0.2 is built with Xcode 27.2.
+Update `CFBundleShortVersionString` and `CFBundleVersion` in `Support/Info.plist`, then commit the release changes. The `v0.3` Git tag corresponds to bundle version `0.3.0`, build `4`; the `v0.2` tag to `0.2.0`, build `3`. The original v0.2 download was build `2`; the owner explicitly requested republishing v0.2 with the approved refinements. The earlier v0.1 release used Xcode 27.1; v0.2 is built with Xcode 27.2.
 
 ```sh
-./script/release.sh v0.2 \
+./script/release.sh v0.3 \
   --signing-identity "Developer ID Application: Your Name (TEAMID)" \
   --notary-profile "your-keychain-profile"
 ```
 
-The script checks for Xcode 27.2, runs the release tests, builds a universal `arm64`/`x86_64` executable, stages `Twig.app` with its icon and MIT license, enables hardened runtime, and signs with a secure timestamp. It submits a ZIP to Apple's notary service, saves the result and log under ignored `dist/release/v0.2/`, staples the accepted ticket, and checks Gatekeeper acceptance. It then recreates the ZIP so the download includes the stapled ticket, writes a SHA-256 checksum, extracts it into a temporary directory, and checks its signature, staple, and Gatekeeper acceptance again.
+The script checks for Xcode 27.2, runs the release tests, builds a universal `arm64`/`x86_64` executable, stages `Twig.app` with its icon and MIT license, enables hardened runtime, and signs with a secure timestamp. It submits a ZIP to Apple's notary service, saves the result and log under ignored `dist/release/<tag>/`, staples the accepted ticket, and checks Gatekeeper acceptance. It then recreates the ZIP so the download includes the stapled ticket, writes a SHA-256 checksum, extracts it into a temporary directory, and checks its signature, staple, and Gatekeeper acceptance again.
 
 Output:
 
-- `dist/release/Twig-v0.2-macos-universal.zip`
-- `dist/release/Twig-v0.2-macos-universal.zip.sha256`
+- `dist/release/Twig-<tag>-macos-universal.zip`
+- `dist/release/Twig-<tag>-macos-universal.zip.sha256`
 
 The script refuses to overwrite an existing release output. Keep submission metadata if a network interruption requires investigating or waiting for an existing submission; do not keep resubmitting an in-progress build. Inspect Apple's saved notarization log for warnings before publishing. Never upload the unstapled intermediate ZIP.
 
