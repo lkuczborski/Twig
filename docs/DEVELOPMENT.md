@@ -6,7 +6,7 @@ Twig discovers active local Codex worktrees, reads their current Git branches, a
 
 ## Run
 
-Development supports Xcode 27.1 and 27.2. CI selects Xcode 27.1; the v0.2 release script requires Xcode 27.2. The deployment target remains macOS 14. No third-party dependencies.
+Development supports Xcode 27.1 and 27.2. CI and the release script both use Xcode 27.2. The deployment target remains macOS 14. No third-party dependencies.
 
 ```sh
 ./script/build_and_run.sh
