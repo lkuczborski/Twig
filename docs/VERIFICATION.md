@@ -1,6 +1,14 @@
 # Twig verification
 
-The records below distinguish development checks from distribution checks. The refreshed v0.2 is **0.2.0, build 3**; the original build 2 record is retained as historical evidence.
+The records below distinguish development checks from distribution checks. The current release is v0.3, **0.3.0, build 4**. The refreshed v0.2 is **0.2.0, build 3**; the original build 2 record is retained as historical evidence.
+
+## v0.3 build 4 distribution — 11 December 2026
+
+v0.3 adds discovery of worktrees from Codex, Claude Code, Grok Build, Devin Desktop, Antigravity, Conductor, T3 Code and OpenCode, and merged-worktree cleanup; see [agent worktrees and cleanup](features/agent-worktrees-and-cleanup.md). `Support/Info.plist` sets version **0.3.0**, build **4**.
+
+The release pipeline passed **194 tests in release configuration, 169 core and 25 sync**, and built both **arm64 and x86_64** with **Xcode 27.2**. The app is Developer ID signed with hardened runtime, notarized by Apple (submission `3b13bcb1-f69d-4298-9dda-4193443354af`, Accepted, no issues in the log), and stapled. Signature, stapled-ticket and Gatekeeper checks passed for the staged app and for the app extracted from the final ZIP. The ZIP bundles the eight agent icons and their source notice in `Resources/SourceIcons`.
+
+Packaging used commit `2a599cd2fc8dc43c2f44862db4c6361c4dc972bd`, which the annotated `v0.3` tag points to; this record is later bookkeeping. The uploaded ZIP matched its published SHA-256 checksum and was byte-identical to the verified build. The GitHub Actions run for the release was not picked up because no runner with the `xcode-27` label was registered; the release pipeline's own test run covers the same suite. In the demo app, agent icons, the merged filter with **Delete All…**, and the Settings source list were checked. The Devin Desktop and Antigravity folders were not observed on a real install of those apps. Producing an Intel slice does not constitute testing on Intel hardware.
 
 ## v0.2 build 3 distribution — 7 November 2026
 
