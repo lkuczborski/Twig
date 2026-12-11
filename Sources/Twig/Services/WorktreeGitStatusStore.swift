@@ -9,7 +9,7 @@ final class WorktreeGitStatusStore {
     private(set) var results: [String: GitStatusResult] = [:] { didSet { revision &+= 1 } }
     /// Changes whenever any result changes; cheap to compare in derived caches.
     @ObservationIgnored private(set) var revision = 0
-    @ObservationIgnored private var folders: [String: URL] = [:]
+    @ObservationIgnored private var folders: [String: StatusTarget] = [:]
     /// Display order, so the rows a person sees first get their status first.
     @ObservationIgnored private var order: [String] = []
     @ObservationIgnored private var pending: Set<String> = []
@@ -19,7 +19,9 @@ final class WorktreeGitStatusStore {
     @ObservationIgnored private var generation = UUID()
 
     func update(_ items: [ScannedWorktree]) {
-        let current = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.worktree.folder) })
+        let current = Dictionary(uniqueKeysWithValues: items.map {
+            ($0.id, StatusTarget(folder: $0.worktree.folder, isLinked: $0.worktree.isLinked))
+        })
         let ids = Set(current.keys)
         pending.formIntersection(ids)
         pending.formUnion(current.keys.filter { folders[$0] != current[$0] })
@@ -77,24 +79,29 @@ final class WorktreeGitStatusStore {
     }
 }
 
+private struct StatusTarget: Equatable, Sendable {
+    let folder: URL
+    let isLinked: Bool
+}
+
 private enum GitStatusBatch {
     /// This nonisolated async function and its child tasks execute off the main actor.
     /// Process launches dominate; a few more than four overlap well on modern Macs.
     static let concurrency = min(8, max(4, ProcessInfo.processInfo.activeProcessorCount / 2))
 
-    static func read(_ folders: [(String, URL)],
+    static func read(_ folders: [(String, StatusTarget)],
                      onResult: @escaping @Sendable (String, GitStatusResult) async -> Void) async {
         await withTaskGroup(of: (String, GitStatusResult).self) { group in
             var remaining = folders.makeIterator()
             for _ in 0..<min(concurrency, folders.count) {
-                guard let (id, folder) = remaining.next() else { break }
-                group.addTask { (id, GitStatusReader().read(at: folder)) }
+                guard let (id, target) = remaining.next() else { break }
+                group.addTask { (id, GitStatusReader().read(at: target.folder, checksMerge: target.isLinked)) }
             }
             while let (id, result) = await group.next() {
                 guard !Task.isCancelled else { group.cancelAll(); return }
                 await onResult(id, result)
-                if let (nextID, folder) = remaining.next() {
-                    group.addTask { (nextID, GitStatusReader().read(at: folder)) }
+                if let (nextID, target) = remaining.next() {
+                    group.addTask { (nextID, GitStatusReader().read(at: target.folder, checksMerge: target.isLinked)) }
                 }
             }
         }

@@ -15,7 +15,9 @@ public struct GitStatusReader: Sendable {
         self.maximumOutputBytes = maximumOutputBytes
     }
 
-    public func read(at folder: URL) -> GitStatusResult {
+    /// `checksMerge` is for linked worktrees only: a main checkout is never removed,
+    /// so it never needs, or shows, a merge verdict.
+    public func read(at folder: URL, checksMerge: Bool = true) -> GitStatusResult {
         guard folder.isFileURL, timeout.isFinite, timeout > 0, timeout <= 60, maximumOutputBytes > 0 else { return .unavailable }
         let deadline = ContinuousClock.now.advanced(by: .seconds(timeout))
         let environment = Self.environment(ProcessInfo.processInfo.environment)
@@ -50,7 +52,7 @@ public struct GitStatusReader: Sendable {
                                 "--untracked-files=all", "--ignore-submodules=dirty"]),
               status.exitCode == 0, let parsed = GitStatusParser.parseDetails(status.data) else { return .unavailable }
         // Merge state only matters for a clean checkout: nothing else can be removed safely.
-        guard parsed.status.isClean, parsed.revision != "(initial)" else { return .available(parsed.status) }
+        guard checksMerge, parsed.status.isClean, parsed.revision != "(initial)" else { return .available(parsed.status) }
         return .available(parsed.status.merged(into: Self.integrationBranch(
             folder: folder, head: parsed.head, revision: parsed.revision, run: run)))
     }
