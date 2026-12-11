@@ -7,16 +7,31 @@ import Foundation
 /// That encoding is lossy, so each name is decoded by matching it against real
 /// directory names, one path component at a time. Only directory names are read;
 /// transcripts inside those folders are never opened.
+///
+/// Folders that macOS guards with a privacy prompt, or that may be on a removable
+/// or network volume, are never entered: a background scan must not ask for access
+/// or wait on a disconnected server. A repository there is still found when it is
+/// added in Settings, because its Claude Code worktrees are registered Git worktrees.
 struct ClaudeProjectLocator {
     let projects: URL
+    var home: URL = FileManager.default.homeDirectoryForCurrentUser
     var maximumProjects = 2_000
     var maximumListings = 1_000
+
+    /// Locations a decoded path must never enter.
+    static func avoidedFolders(home: URL) -> [String] {
+        let home = home.standardizedFileURL.path
+        let personal = ["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music", "Public",
+                        "Library/Mobile Documents", "Library/CloudStorage", "Library/Containers",
+                        "Library/Group Containers", "Library/Mail", "Library/Messages"]
+        return personal.map { "\(home)/\($0)" } + ["/Volumes", "/Network", "/net", "/System/Volumes", "/private/var/automount"]
+    }
 
     /// Canonical repository roots: the checkout that owns `.claude/worktrees`, or
     /// the nearest enclosing Git checkout of a project folder.
     func repositoryRoots() -> [URL] {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: projects.path) else { return [] }
-        var decoder = Decoder(maximumListings: maximumListings)
+        var decoder = Decoder(maximumListings: maximumListings, avoiding: Self.avoidedFolders(home: home))
         var seen: Set<String> = []
         var roots: [URL] = []
         for name in names.sorted().prefix(maximumProjects) where name.hasPrefix("-") {
@@ -53,9 +68,19 @@ struct ClaudeProjectLocator {
 
     struct Decoder {
         let maximumListings: Int
+        let avoided: [String]
         private var listings: [String: [(encoded: String, name: String)]] = [:]
 
-        init(maximumListings: Int) { self.maximumListings = maximumListings }
+        init(maximumListings: Int, avoiding avoided: [String] = []) {
+            self.maximumListings = maximumListings
+            self.avoided = avoided
+        }
+
+        /// True for an avoided folder or anything inside it.
+        func isAvoided(_ url: URL) -> Bool {
+            let path = url.standardizedFileURL.path
+            return avoided.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }
 
         /// Resolves an encoded name to an existing directory, preferring the first
         /// match in sorted order. Ambiguous names backtrack across siblings.
@@ -71,10 +96,10 @@ struct ClaudeProjectLocator {
             for (encodedChild, child) in children(of: directory) {
                 if remaining == encodedChild[...] {
                     let url = directory.appendingPathComponent(child, isDirectory: true)
-                    if isDirectory(url) { return url }
+                    if !isAvoided(url), isDirectory(url) { return url }
                 } else if remaining.hasPrefix(encodedChild + "-") {
                     let url = directory.appendingPathComponent(child, isDirectory: true)
-                    guard isDirectory(url) else { continue }
+                    guard !isAvoided(url), isDirectory(url) else { continue }
                     if let found = search(url, remaining: remaining.dropFirst(encodedChild.count + 1), depth: depth + 1) {
                         return found
                     }

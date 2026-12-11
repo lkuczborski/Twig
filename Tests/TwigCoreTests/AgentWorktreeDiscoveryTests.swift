@@ -18,6 +18,21 @@ struct AgentWorktreeDiscoveryTests {
         #expect(ClaudeProjectLocator.encode("/Users/a b/.claude/x_y") == "-Users-a-b--claude-x-y")
     }
 
+    @Test func claudeProjectDecodingNeverEntersPrivacyGuardedOrNetworkFolders() throws {
+        let home = try AgentHome()
+        defer { home.remove() }
+        let guarded = home.root.appendingPathComponent("Documents/Shop")
+        let open = home.root.appendingPathComponent("Developer/Shop")
+        try FileManager.default.createDirectory(at: guarded, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: open, withIntermediateDirectories: true)
+        var decoder = ClaudeProjectLocator.Decoder(maximumListings: 100,
+                                                   avoiding: ClaudeProjectLocator.avoidedFolders(home: home.root))
+        #expect(decoder.decode(ClaudeProjectLocator.encode(guarded.path)) == nil)
+        #expect(decoder.decode(ClaudeProjectLocator.encode(open.path))?.path == open.path)
+        #expect(decoder.isAvoided(URL(fileURLWithPath: "/Volumes/Share/repo")))
+        #expect(!decoder.isAvoided(URL(fileURLWithPath: "/VolumesX")))
+    }
+
     @Test func claudeCodeWorktreesAreFoundThroughProjectFoldersAndNamedByRepository() throws {
         let home = try AgentHome()
         defer { home.remove() }
