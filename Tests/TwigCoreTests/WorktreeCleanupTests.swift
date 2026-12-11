@@ -63,6 +63,14 @@ struct WorktreeCleanupTests {
         // The integration branch itself is never "merged into" itself or its remote copy.
         try runGit(in: fixture.main, ["update-ref", "refs/remotes/origin/main", "HEAD"])
         #expect(try fixture.status(fixture.main).mergedInto == nil)
+        // A main checkout on a merged feature branch gets no verdict: it can never be removed.
+        try runGit(in: fixture.main, ["checkout", "-q", "-b", "feature"])
+        try fixture.commit(in: fixture.main, file: "feature")
+        try runGit(in: fixture.main, ["update-ref", "refs/remotes/origin/main", "HEAD"])
+        guard case .available(let main) = GitStatusReader(timeout: 10).read(at: fixture.main, checksMerge: false) else {
+            Issue.record("status unavailable"); return
+        }
+        #expect(main.isClean && main.mergedInto == nil)
     }
 
     @Test func remoteDefaultBranchCountsWhenNoLocalMainExists() throws {
