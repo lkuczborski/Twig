@@ -31,6 +31,12 @@ struct WorktreeCleanupTests {
         #expect(try fixture.status(squashed).mergedInto == "main")
     }
 
+    @Test func pathsThatAreNotUTF8StopTheSquashCheck() {
+        #expect(GitStatusReader.literalPaths(Data("a.txt\0dir/b é.txt\0".utf8)) == ["a.txt", "dir/b é.txt"])
+        // A Latin-1 file name: decoding it lossily would compare nothing and report "merged".
+        #expect(GitStatusReader.literalPaths(Data([0x61, 0, 0x63, 0x61, 0x66, 0xE9, 0])) == nil)
+    }
+
     @Test func unmergedDirtyAndIntegrationCheckoutsAreNotMerged() throws {
         let fixture = try CleanupFixture()
         defer { fixture.remove() }

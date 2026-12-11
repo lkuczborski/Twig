@@ -127,12 +127,23 @@ public struct GitStatusReader: Sendable {
         guard !forkPoint.isEmpty, forkPoint != revision else { return .some(nil) }
         guard let changed = run(["diff-tree", "-r", "-z", "--name-only", "--no-renames", forkPoint, "HEAD"], Data()),
               changed.exitCode == 0 else { return nil }
-        let paths = changed.data.split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
-        guard !paths.isEmpty, paths.count <= 1_000 else { return .some(nil) }
+        guard let paths = Self.literalPaths(changed.data), !paths.isEmpty, paths.count <= 1_000 else { return .some(nil) }
         guard let comparison = run(["--literal-pathspecs", "diff-tree", "--quiet", "-r", "--no-renames",
                                     primary.reference, "HEAD", "--"] + paths, Data()),
               comparison.exitCode == 0 || comparison.exitCode == 1 else { return nil }
         return .some(comparison.exitCode == 0 ? shortName(primary.reference) : nil)
+    }
+
+    /// NUL-separated paths from `git diff-tree -z`, or nil if any is not valid UTF-8.
+    /// A lossy decoding would turn such a path into a pathspec that matches nothing,
+    /// and comparing nothing would wrongly report the work as merged.
+    static func literalPaths(_ data: Data) -> [String]? {
+        var paths: [String] = []
+        for bytes in data.split(separator: 0) {
+            guard let path = String(bytes: bytes, encoding: .utf8) else { return nil }
+            paths.append(path)
+        }
+        return paths
     }
 
     /// The branch part of a local or remote-tracking reference: `origin/main` → `main`.
