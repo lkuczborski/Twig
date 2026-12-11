@@ -70,11 +70,19 @@ struct ChangeRoutingTests {
                 || routing.watchRoots.contains { projects.path.hasPrefix($0.path) })
     }
 
-    @Test func missingAgentFolderIsWatchedThroughItsParentUntilCreated() {
-        let missing = URL(fileURLWithPath: "/tmp/twig-routing/home/.windsurf/worktrees")
+    @Test func missingAgentFolderIsWatchedThroughItsParentUntilCreated() throws {
+        let parent = FileManager.default.temporaryDirectory
+            .appendingPathComponent("twig-routing-\(UUID().uuidString)/.windsurf", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: parent.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        let missing = parent.appendingPathComponent("worktrees", isDirectory: true)
         let routing = ChangeRouting(worktreesRoot: root, worktrees: [], applicationDirectories: [],
                                     discoveryRoots: [WatchedDiscoveryRoot(folder: missing, maximumDepth: 1, exists: false)])
-        let created = routing.classify([FilesystemEvent(path: missing.deletingLastPathComponent().path)])
+        // The editor rewriting its own files in the parent is not a reason to rescan.
+        try Data("{}".utf8).write(to: parent.appendingPathComponent("state.json"))
+        #expect(routing.classify([FilesystemEvent(path: parent.path)]).isEmpty)
+        try FileManager.default.createDirectory(at: missing, withIntermediateDirectories: false)
+        let created = routing.classify([FilesystemEvent(path: parent.path)])
         #expect(created.worktrees && created.reconfigureWatcher)
     }
 
