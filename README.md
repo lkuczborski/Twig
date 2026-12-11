@@ -4,11 +4,10 @@
 
 <h1 align="center">Twig</h1>
 <p align="center"><strong>Your worktrees. One shortcut away.</strong></p>
-<p align="center">A small native macOS menu-bar app for getting back to the right project in the right editor.</p>
+<p align="center">A small native macOS menu-bar app that gathers the worktrees your coding agents create and gets you back to the right project in the right editor.</p>
 <p align="center">
   <a href="https://github.com/lkuczborski/Twig/releases/download/v0.3/Twig-v0.3-macos-universal.zip">Download v0.3</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="docs/ROADMAP.md">Roadmap</a> ·
+  <a href="https://github.com/lkuczborski/Twig/releases">Releases</a> ·
   <a href="LICENSE">MIT License</a>
 </p>
 
@@ -17,25 +16,9 @@
   <br><sub>Twig interface</sub>
 </p>
 
-## Pick up where you left off
+## Every agent's worktrees in one place
 
-Press **Control–Shift–T**, type a few letters, and open the worktree you need. Twig finds worktrees from Codex, Claude Code, Grok Build, Devin Desktop and other coding agents automatically, lets you add other local Git repositories, and detects the right editor and project target for each checkout.
-
-**Twig** makes that everyday workflow faster:
-
-- **Stay on the keyboard.** Use a configurable global shortcut, fuzzy search, arrow-key selection, and Return to open. Jump back to your previous worktree with **Shift–Command–Return**.
-- **Pick up recent work.** Activity groups worktrees into Today, weekdays from this week, Last week, and older dates. Switch to alphabetical Project groups in **Settings → Worktree list → Sort by**. Pins stay at the top, and your choice is saved.
-- **Recognize your work.** See project types, destination-editor icons, and recorded last-opened times alongside branch names. Add searchable personal labels; long branches keep their distinctive endings visible.
-- **See local Git status.** Spot changed files, unresolved conflicts, and commits ahead or behind the locally known upstream. Checks run in the background without fetching; unavailable status never implies a clean checkout.
-- **Choose your tools.** Open once in another supported installed editor, save an editor for a whole repository, or open Apple's Terminal in the selected worktree. Individual worktree choices still take priority.
-- **Bring your repositories.** Add a local checkout or bare Git repository to discover its existing worktrees alongside your agents' worktrees. Unavailable sources stay visible in Settings; removing a source leaves its files on disk.
-- **Get started quickly.** Welcome shows a scrollable list of discovered worktrees, explains the shortcut, and offers optional launch at login. Reopen it from Settings at any time.
-
-Twig still opens the project itself—including Xcode workspaces and nested project targets—rather than making you find it inside a folder. Every automatic suggestion has an explanation and can be overridden.
-
-## Works with your coding agents
-
-Twig finds worktrees from all the major coding agents automatically. Each row shows a small icon of the tool that created it.
+Coding agents each keep their worktrees somewhere different. Twig finds them all automatically, shows which agent made each one, and opens it in the right editor. Press **Control–Shift–T**, type a few letters, and you're back in the project.
 
 | Agent | Where Twig looks |
 | --- | --- |
@@ -49,11 +32,22 @@ Twig finds worktrees from all the major coding agents automatically. Each row sh
 | OpenCode | `~/.local/share/opencode/worktree` or under `$XDG_DATA_HOME` |
 | Plain `git worktree` | Any other linked worktree of a repository Twig already knows |
 
-Turn any source off in **Settings → Agent worktrees**. Discovery reads Git metadata and folder names only. It never opens agent conversations or session logs.
+Each row shows the icon of the agent that created it. **Settings → Agent worktrees** lists every source with its folder and count; turn off any you don't want. Add other local repositories with **Add Repository…** to include all their worktrees too.
 
 ## Clean up merged worktrees
 
-Twig shows which clean worktrees are already merged into `main` or `master`. Filter the list to those, then delete one or all of them after a confirmation. Git itself refuses to remove anything with uncommitted changes, and branches are kept. Details are in [agent worktrees and cleanup](docs/features/agent-worktrees-and-cleanup.md).
+Agents leave worktrees behind. Twig marks clean worktrees whose work is already in `main` or `master`, whether by fast-forward, merge commit or squash merge. The filter button next to search shows only those; delete one, or all at once with **Delete All…**, after a confirmation. Twig checks each worktree again just before removing it, Git refuses anything with uncommitted changes, branches are kept, and a repository's main checkout is never deleted. Details are in [agent worktrees and cleanup](docs/features/agent-worktrees-and-cleanup.md).
+
+## Pick up where you left off
+
+- **Stay on the keyboard.** Use a configurable global shortcut, fuzzy search, arrow-key selection, and Return to open. Jump back to your previous worktree with **Shift–Command–Return**.
+- **Pick up recent work.** Activity groups worktrees into Today, weekdays from this week, Last week, and older dates. Switch to alphabetical Project groups in **Settings → Worktree list → Sort by**. Pins stay at the top, and your choice is saved.
+- **Recognize your work.** See the agent, project type, destination-editor icon, and last-opened time alongside each branch name. Add searchable personal labels; long branches keep their distinctive endings visible.
+- **See local Git status.** Spot changed files, unresolved conflicts, merged work, and commits ahead or behind the locally known upstream. Checks run in the background without fetching; unavailable status never implies a clean checkout.
+- **Choose your tools.** Open once in another supported installed editor, save an editor for a whole repository, or open Apple's Terminal in the selected worktree. Individual worktree choices still take priority.
+- **Get started quickly.** Welcome shows a scrollable list of discovered worktrees, explains the shortcut, and offers optional launch at login. Reopen it from Settings at any time.
+
+Twig opens the project itself—including Xcode workspaces and nested project targets—rather than making you find it inside a folder. Every automatic suggestion has an explanation and can be overridden.
 
 ## Install
 
@@ -67,7 +61,7 @@ Twig has no Dock icon. Liquid Glass is available on macOS 26 and later; earlier 
 
 **Upgrading:** quit Twig before replacing the app in Applications. Saved discovery settings, editor choices, pins, labels, and open history are preserved, and every agent source starts turned on. Automatic updates are not yet included.
 
-Read the [v0.3 release notes](docs/RELEASE_NOTES_v0.3.md). Earlier: [v0.2](docs/RELEASE_NOTES_v0.2.md), [v0.1](docs/RELEASE_NOTES_v0.1.md).
+See what's new in each version on the [Releases](https://github.com/lkuczborski/Twig/releases) page.
 
 ## Keyboard and actions
 
@@ -83,9 +77,9 @@ Read the [v0.3 release notes](docs/RELEASE_NOTES_v0.3.md). Earlier: [v0.2](docs/
 | Escape | Dismiss Twig |
 | ⌘Q | Quit Twig |
 
-Only the configurable global shortcut works from another app; the other keyboard shortcuts apply while Twig is focused. The gear menu contains the previous-worktree action, **Add Repository…**, Settings, and Quit. Each row's actions menu contains pins, labels, opening choices, Finder actions, path copying, and **Project & detection details**.
+Only the configurable global shortcut works from another app; the other keyboard shortcuts apply while Twig is focused. The filter button next to search shows only merged worktrees. The gear menu contains the previous-worktree action, **Add Repository…**, Settings, and Quit. Each row's actions menu contains pins, labels, opening choices, Finder actions, path copying, **Project & detection details**, and **Delete Worktree…** for merged worktrees.
 
-Fuzzy search covers project names, branches, personal labels, and editor names. Folder paths use literal matching to keep shared directory prefixes from producing unrelated matches.
+Fuzzy search covers project names, branches, personal labels, editor names, and agent names. Folder paths use literal matching to keep shared directory prefixes from producing unrelated matches.
 
 ## How it works
 
@@ -101,7 +95,7 @@ Twig reads local Git metadata and inspects project structure and small configura
 
 A saved worktree choice takes priority, followed by a repository editor choice, project detection, and your fallback editor. An installed general editor or Finder handles projects without another match. Repository choices resolve the project target inside each checkout. **Open once with…** leaves saved editor choices intact. Mixed repositories expose their detected targets in **Project & detection details**.
 
-Codex discovery uses `~/.codex/worktrees`, or `$CODEX_HOME/worktrees` when supplied at launch. Choose another Codex home in Settings, or use **Add Repository…** for other local repositories. Only existing local checkouts appear; archived, deleted, and remote worktrees are not reconstructed. “Recent” means observed filesystem/Git activity or the last successful open through Twig, rather than chat activity.
+Discovery looks only in the agent folders listed above and in repositories you add; it does not search your disk. Each agent is recognized by where it keeps worktrees, so no agent needs to be running. Claude Code repositories are found from the folder names in `~/.claude/projects`, never from conversation contents, and folders macOS asks permission for, such as Documents, are not entered. `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `T3CODE_HOME` and `XDG_DATA_HOME` are honored, and Settings can choose another Codex home. Only existing local checkouts appear; archived, deleted, and remote worktrees are not reconstructed. “Recent” means observed filesystem/Git activity or the last successful open through Twig, rather than chat activity.
 
 Activity uses gray date headings and spacing to separate work without extra rules or a permanent keyboard-hint footer. The panel aligns to an edge of its menu-bar icon and stays within the screen. On macOS 27, clicking the icon keeps its native selection visible while the panel is open, including during search.
 
@@ -133,7 +127,7 @@ To explore the actual interface using invented repositories and separate demo pr
 
 Each demo creates fresh Git fixtures under `dist/demos/`; it does not copy personal projects or conversations. Demo mode still uses real installed editors and real macOS login-item controls.
 
-Read the [development guide](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md), [verification notes](docs/VERIFICATION.md), and [roadmap](docs/ROADMAP.md). Ideas and reproducible bug reports are welcome in [Issues](https://github.com/lkuczborski/Twig/issues).
+Read the [development guide](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md), and [verification notes](docs/VERIFICATION.md). Ideas and reproducible bug reports are welcome in [Issues](https://github.com/lkuczborski/Twig/issues).
 
 ## License
 
