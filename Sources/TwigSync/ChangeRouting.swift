@@ -100,6 +100,11 @@ public struct ChangeRouting: Sendable {
         return FileEventWatcher.minimalRoots(desired.map { FileEventWatcher.existingWatchRoot(for: $0) })
     }
 
+    private static func isDirectory(_ url: URL) -> Bool {
+        var directory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &directory) && directory.boolValue
+    }
+
     public func classify(_ events: [FilesystemEvent]) -> RefreshRequest {
         var result = RefreshRequest()
         let root = canonicalPath(worktreesRoot.path)
@@ -149,7 +154,9 @@ public struct ChangeRouting: Sendable {
                     // only shallow changes can introduce a checkout.
                     let depth = String(path.dropFirst(folder.count)).split(separator: "/").count
                     if depth <= discovery.maximumDepth { result.worktrees = true }
-                } else if !discovery.exists, isWithin(folder, root: path) {
+                } else if !discovery.exists, isWithin(folder, root: path), Self.isDirectory(discovery.folder) {
+                    // The parent is watched only to notice the folder appearing; its other
+                    // busy files (for example an editor's state) must not trigger rescans.
                     result.worktrees = true
                     result.reconfigureWatcher = true
                 }
