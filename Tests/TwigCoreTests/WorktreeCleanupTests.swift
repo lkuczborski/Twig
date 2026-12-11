@@ -31,6 +31,15 @@ struct WorktreeCleanupTests {
         #expect(try fixture.status(squashed).mergedInto == "main")
     }
 
+    @Test func gitLookupIsUsableAndACancelledLookupIsNotKept() async {
+        #expect(FileManager.default.isExecutableFile(atPath: GitExecutable.path))
+        let task = Task { () -> String? in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return GitExecutable.resolve()
+        }
+        #expect(await task.value == nil)
+    }
+
     @Test func pathsThatAreNotUTF8StopTheSquashCheck() {
         #expect(GitStatusReader.literalPaths(Data("a.txt\0dir/b é.txt\0".utf8)) == ["a.txt", "dir/b é.txt"])
         // A Latin-1 file name: decoding it lossily would compare nothing and report "merged".

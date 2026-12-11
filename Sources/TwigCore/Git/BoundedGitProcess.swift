@@ -11,23 +11,43 @@ struct GitProcessOutput {
 /// `/usr/bin/git` is a developer-tools shim that runs `xcrun` before every Git
 /// command. Resolving the selected toolchain's Git once removes that launch cost
 /// from each of the several commands per status read. The shim performs the same
-/// lookup itself, so the selected binary is the one it would have run.
+/// lookup itself, so the selected binary is the one it would have run. The saved
+/// path is checked before each use and resolved again if that toolchain was removed.
 enum GitExecutable {
     static let shim = "/usr/bin/git"
-    static let path: String = resolve()
+    private static let saved = SavedPath()
 
-    static func resolve() -> String {
+    static var path: String {
+        if let path = saved.value, FileManager.default.isExecutableFile(atPath: path) { return path }
+        // A lookup interrupted by cancellation is not saved, so a later call tries again.
+        guard let resolved = resolve() else { return shim }
+        saved.value = resolved
+        return resolved
+    }
+
+    /// The selected Git, the shim when there is none to select, or nil if the lookup was cancelled.
+    static func resolve() -> String? {
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GIT_") }
         environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
-        guard let result = BoundedGitProcess.run(executable: "/usr/bin/xcrun", arguments: ["--find", "git"],
-                                                 environment: environment,
-                                                 deadline: ContinuousClock.now.advanced(by: .seconds(5)),
-                                                 maximumOutputBytes: 4_096),
-              result.exitCode == 0 else { return shim }
+        let result = BoundedGitProcess.run(executable: "/usr/bin/xcrun", arguments: ["--find", "git"],
+                                           environment: environment,
+                                           deadline: ContinuousClock.now.advanced(by: .seconds(5)),
+                                           maximumOutputBytes: 4_096)
+        if result == nil, Task.isCancelled { return nil }
+        guard let result, result.exitCode == 0 else { return shim }
         let path = String(decoding: result.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         guard path.hasPrefix("/"), path.hasSuffix("/git"), !path.contains("\n"),
               FileManager.default.isExecutableFile(atPath: path) else { return shim }
         return path
+    }
+
+    private final class SavedPath: @unchecked Sendable {
+        private let lock = NSLock()
+        private var path: String?
+        var value: String? {
+            get { lock.lock(); defer { lock.unlock() }; return path }
+            set { lock.lock(); path = newValue; lock.unlock() }
+        }
     }
 }
 
