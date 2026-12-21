@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 final class MenuBarPanelController: NSObject, NSWindowDelegate {
     private let store: TwigStore
+    private let updates: UpdateService
     private var settingsWindow: NSWindow?
     private var detailsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
@@ -18,8 +19,9 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
     private var globalShortcut: GlobalShortcutService?
     private var isShuttingDown = false
 
-    init(store: TwigStore) {
+    init(store: TwigStore, updates: UpdateService) {
         self.store = store
+        self.updates = updates
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         panel = MenuPanel(contentRect: NSRect(x: 0, y: 0, width: 360, height: 165),
                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -34,7 +36,7 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
         panel.level = .popUpMenu
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         panel.animationBehavior = .none
-        panel.contentView = NSHostingView(rootView: WorktreeMenuView(store: store, presentation: MenuPresentationActions(
+        panel.contentView = NSHostingView(rootView: WorktreeMenuView(store: store, updates: updates, presentation: MenuPresentationActions(
             showSettings: { [weak self] in self?.showSettings() },
             showDetails: { [weak self] in self?.showDetails() },
             dismiss: { [weak self] in self?.dismiss() }))
@@ -57,6 +59,7 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
         statusItem.autosaveName = "TwigPanel"
         statusItem.isVisible = true
         statusItem.button?.setAccessibilityLabel("Twig")
+        updates.willShowUpdateWindow = { [weak self] in self?.dismiss() }
         observeMenus()
         let shortcut = GlobalShortcutService { [weak self] in self?.togglePanel() }
         globalShortcut = shortcut
@@ -70,7 +73,7 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 560),
                                   styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             window.title = "Twig Settings"
-            window.contentView = NSHostingView(rootView: TwigSettingsView(store: store, showWelcome: { [weak self] in
+            window.contentView = NSHostingView(rootView: TwigSettingsView(store: store, updates: updates, showWelcome: { [weak self] in
                 self?.showWelcome()
             }))
             window.isReleasedWhenClosed = false
@@ -126,7 +129,7 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
         let preview = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 435),
                                styleMask: [.titled, .closable], backing: .buffered, defer: false)
         preview.title = "Twig Preview"
-        preview.contentView = NSHostingView(rootView: WorktreeMenuView(store: store, presentation: MenuPresentationActions(
+        preview.contentView = NSHostingView(rootView: WorktreeMenuView(store: store, updates: updates, presentation: MenuPresentationActions(
             showSettings: { [weak self] in self?.showSettings() },
             showDetails: { [weak self] in self?.showDetails() },
             dismiss: { [weak self] in self?.previewWindow?.orderOut(nil) })))

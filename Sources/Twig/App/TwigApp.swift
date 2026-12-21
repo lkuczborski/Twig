@@ -16,6 +16,7 @@ struct TwigApp {
 @MainActor
 final class TwigAppDelegate: NSObject, NSApplicationDelegate {
     private let store = TwigStore()
+    private let updates = UpdateService()
     private var menuController: MenuBarPanelController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -24,19 +25,24 @@ final class TwigAppDelegate: NSObject, NSApplicationDelegate {
 #else
         NSApp.setActivationPolicy(.accessory)
 #endif
-        let controller = MenuBarPanelController(store: store)
+        let controller = MenuBarPanelController(store: store, updates: updates)
         menuController = controller
         installMainMenu(controller: controller)
 #if TWIG_PREVIEW
         if PreviewEnvironment.showsWindow { controller.showPreview() }
 #endif
         if !store.preferences.hasCompletedWelcome { controller.showWelcome() }
+        updates.start()
     }
 
     private func installMainMenu(controller: MenuBarPanelController) {
         let menu = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu(title: "Twig")
+        let checkForUpdates = NSMenuItem(title: "Check for Updates…", action: #selector(UpdateService.checkForUpdates), keyEquivalent: "")
+        checkForUpdates.target = updates
+        appMenu.addItem(checkForUpdates)
+        appMenu.addItem(.separator())
         let settings = NSMenuItem(title: "Settings…", action: #selector(MenuBarPanelController.showSettings), keyEquivalent: ",")
         settings.target = controller
         appMenu.addItem(settings)

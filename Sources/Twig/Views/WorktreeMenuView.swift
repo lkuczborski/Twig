@@ -4,6 +4,7 @@ import TwigCore
 
 struct WorktreeMenuView: View {
     @Bindable var store: TwigStore
+    let updates: UpdateService
     let presentation: MenuPresentationActions
     @FocusState private var searchFocused: Bool
 
@@ -19,6 +20,7 @@ struct WorktreeMenuView: View {
                                          cancel: store.cancelDeletion,
                                          confirm: { Task { await store.confirmDeletion() } })
             }
+            if let notice = updates.notice { Divider(); updateBar(notice) }
             if let message = store.errorMessage { errorBanner(message) }
             if !store.warnings.isEmpty {
                 HStack(alignment: .top, spacing: 7) {
@@ -79,6 +81,7 @@ struct WorktreeMenuView: View {
                 Divider()
                 Button("Refresh") { Task { await store.refresh() } }.keyboardShortcut("r")
                 Divider()
+                Button("Check for Updates…") { updates.checkForUpdates() }.disabled(!updates.canCheck)
                 Button("Settings…") { showSettings() }.keyboardShortcut(",")
                 Button("Quit Twig") { NSApp.terminate(nil) }.keyboardShortcut("q")
             } label: {
@@ -241,6 +244,27 @@ struct WorktreeMenuView: View {
 
     private func showDetails() {
         presentation.showDetails()
+    }
+
+    private func updateBar(_ notice: UpdateService.Notice) -> some View {
+        let title: String, detail: String, action: String
+        switch notice {
+        case .available(let version):
+            (title, detail, action) = ("Twig \(version) is available", "See what's new and install it", "Update…")
+        case .readyToInstall(let version):
+            (title, detail, action) = ("Twig \(version) is ready", "Installs when Twig quits, or now", "Relaunch")
+        }
+        return HStack(spacing: 8) {
+            Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 12, weight: .semibold))
+                Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button(action) { updates.showUpdate() }.controlSize(.small)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .accessibilityElement(children: .contain)
     }
 
     private func errorBanner(_ message: String) -> some View {

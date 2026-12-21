@@ -9,11 +9,17 @@
     <key>CFBundleIconFile</key><string>AppIcon.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.4.0</string>
-    <key>CFBundleVersion</key><string>5</string>
+    <key>CFBundleVersion</key><string>6</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>SUFeedURL</key><string>https://github.com/lkuczborski/Twig/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key><string>QU3884i2PEz1nNOi5x9R2/yQrzJrWgLjDsP8cPDFmzE=</string>
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUVerifyUpdateBeforeExtraction</key><true/>
+    <key>SURequireSignedFeed</key><true/>
+    <key>SURequireFeedBundleIdentifier</key><true/>
     <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Łukasz Kuczborski. MIT License.</string>
 </dict>
 </plist>

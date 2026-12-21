@@ -59,7 +59,7 @@ Twig opens the project itself—including Xcode workspaces and nested project ta
 
 Twig has no Dock icon. Liquid Glass is available on macOS 26 and later; earlier versions use native translucent material. Launch at login is optional and can be changed in Settings. [SHA-256 checksum](https://github.com/lkuczborski/Twig/releases/download/v0.4/Twig-v0.4-macos-universal.zip.sha256).
 
-**Upgrading:** quit Twig before replacing the app in Applications. Saved discovery settings, editor choices, pins, labels, and open history are preserved, and every agent source starts turned on. Automatic updates are not yet included.
+**Upgrading:** quit Twig before replacing the app in Applications. Saved discovery settings, editor choices, pins, labels, and open history are preserved, and every agent source starts turned on. v0.4 build 6 and later update themselves: Twig checks GitHub once a day and shows a new version in its menu. **Settings → Updates** can install updates automatically or turn checks off. Earlier versions need this one manual download.
 
 See what's new in each version on the [Releases](https://github.com/lkuczborski/Twig/releases) page.
 
@@ -101,11 +101,11 @@ Activity uses gray date headings and spacing to separate work without extra rule
 
 Filesystem events invalidate cached results. When Twig's views are hidden, changes wait without rescanning; unchanged openings reuse cached results. Manual refresh remains available.
 
-**Local. Private. Yours.** No account, analytics, or cloud service. Twig does not read agent conversations, session logs, or credentials. It changes files only when you confirm a worktree deletion, and that keeps the branch. Pins, labels, editor choices, and discovery sources are saved locally; labels do not rename Git branches or folders.
+**Local. Private. Yours.** No account, analytics, or cloud service. Twig goes online only to check for and download updates from GitHub, which you can turn off. It does not read agent conversations, session logs, or credentials. It changes files only when you confirm a worktree deletion, and that keeps the branch. Pins, labels, editor choices, and discovery sources are saved locally; labels do not rename Git branches or folders.
 
 ## Build from source
 
-Develop with **Xcode 27.1 or 27.2**. CI and the release workflow both use Xcode 27.2. The app runs on macOS 14 or later and has no third-party package dependencies.
+Develop with **Xcode 27.1 or 27.2**. CI and the release workflow both use Xcode 27.2. The app runs on macOS 14 or later and has one third-party dependency, [Sparkle](https://sparkle-project.org), which installs updates.
 
 ```sh
 git clone https://github.com/lkuczborski/Twig.git

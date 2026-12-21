@@ -16,7 +16,9 @@ if [[ "$MODE" != --build ]]; then /usr/bin/pkill -x Twig >/dev/null 2>&1 || true
 BUILD_DIR="$(/usr/bin/swift build "${TWIG_SWIFT_ARGS[@]}" --show-bin-path)"
 source "$ROOT_DIR/script/bundle.sh"
 twig_stage_bundle "$BUILD_DIR/Twig" "$APP_BUNDLE"
-/usr/bin/codesign --force --sign - "$APP_BUNDLE" >/dev/null
+# Without a feed the updater stays off, so a development build never replaces itself with a release.
+/usr/libexec/PlistBuddy -c 'Delete :SUFeedURL' "$APP_BUNDLE/Contents/Info.plist"
+twig_sign_bundle "$APP_BUNDLE" --sign - 2>/dev/null
 case "$MODE" in
   --build) echo "Built $APP_BUNDLE" ;;
   run) /usr/bin/open -n "$APP_BUNDLE" ;;
