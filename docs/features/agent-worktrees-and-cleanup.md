@@ -6,9 +6,9 @@ Twig discovers worktrees created by the major coding agents and editors, not onl
 
 | Source | Location searched | Notes |
 | --- | --- | --- |
-| Codex | `<codexHome>/worktrees/<id>/<repo>` | Unchanged; Codex home comes from Settings, then `CODEX_HOME`, then `~/.codex`. |
+| Codex | `<codexHome>/worktrees/<id>/<repo>` | Unchanged; Codex home comes from Settings, then `CODEX_HOME`, then `~/.codex`. Worktrees a chat made in its own `~/Documents/Codex/<date>/…` folder are labelled Codex when their repository is already known, but that folder is never searched, so macOS doesn't ask for access to Documents. A different worktree root chosen in Codex's settings is not read. |
 | Claude Code | `<repo>/.claude/worktrees/<name>` | Repositories are found by decoding the folder names in `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR/projects`). Session files inside those folders are never opened. Folders macOS asks permission for (Desktop, Documents, Downloads, iCloud Drive and similar) and network or removable volumes are not entered; add such a repository in Settings to see its worktrees. |
-| Grok Build (formerly Cursor) | `~/.grok/worktrees/<repo>/<name>` and `~/.cursor/worktrees/<repo>/<name>` | The `~/.grok` folder is from the [Grok Build docs](https://docs.grok.com/build/agents-window/configuration/worktrees). Worktrees made before the November 2026 rename stay in `~/.cursor`. |
+| Grok Build (formerly Cursor) | `~/.grok/build-desktop/worktrees/<repo>/<id>`, `~/.grok/worktrees/<repo>/<name>` and `~/.cursor/worktrees/<repo>/<name>` | The desktop app uses `build-desktop`, confirmed with Grok Build 3.35.11. The terminal UI uses `~/.grok/worktrees`, from the [Grok Build docs](https://docs.grok.com/build/agents-window/configuration/worktrees). Worktrees made before the November 2026 rename stay in `~/.cursor`. |
 | Devin Desktop (formerly Windsurf) | `~/.windsurf/worktrees/<repo>/<name>` | The [Devin Local docs](https://docs.devin.ai/desktop/devin-local/worktrees.md) still use this folder after the June 2026 rename. |
 | Antigravity | `~/.gemini/antigravity/worktrees/<project>/<name>` | Taken from third-party write-ups and not checked against an installed Antigravity. |
 | Conductor | `~/conductor/workspaces/<repo>/<name>` | From the [Conductor docs](https://www.conductor.build/docs/concepts/git-worktrees). |

@@ -98,6 +98,7 @@ struct AgentWorktreeDiscoveryTests {
         defer { home.remove() }
         let repository = try home.repository("Code/Engine")
         let grok = home.root.appendingPathComponent(".grok/worktrees/Engine/x7a1")
+        let grokDesktop = home.root.appendingPathComponent(".grok/build-desktop/worktrees/Engine/3a8f4d")
         // Worktrees made before the rename from Cursor stay where they were.
         let cursor = home.root.appendingPathComponent(".cursor/worktrees/Engine/b2c3")
         let devin = home.root.appendingPathComponent(".windsurf/worktrees/Engine/quiet-river")
@@ -105,7 +106,7 @@ struct AgentWorktreeDiscoveryTests {
         let conductor = home.root.appendingPathComponent("conductor/workspaces/Engine/lisbon")
         let t3 = home.root.appendingPathComponent(".t3/worktrees/Engine/t3code-1a2b")
         let openCode = home.root.appendingPathComponent(".local/share/opencode/worktree/a1b2c3/brave-comet")
-        for (index, folder) in [grok, cursor, devin, antigravity, conductor, t3, openCode].enumerated() {
+        for (index, folder) in [grok, grokDesktop, cursor, devin, antigravity, conductor, t3, openCode].enumerated() {
             try FileManager.default.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
             try home.git(repository, ["worktree", "add", "-b", "agent-\(index)", folder.path])
         }
@@ -114,6 +115,7 @@ struct AgentWorktreeDiscoveryTests {
             result.worktrees.first { $0.id == folder.resolvingSymlinksInPath().path }?.source
         }
         #expect(source(grok) == .grokBuild)
+        #expect(source(grokDesktop) == .grokBuild)
         #expect(source(cursor) == .grokBuild)
         #expect(source(devin) == .devin)
         #expect(source(antigravity) == .antigravity)
@@ -121,6 +123,29 @@ struct AgentWorktreeDiscoveryTests {
         #expect(source(t3) == .t3Code)
         #expect(source(openCode) == .openCode)
         #expect(result.worktrees.allSatisfy { $0.repositoryName == "Engine" })
+    }
+
+    @Test func worktreesInCodexChatFoldersAreLabelledButNeverSearchedFor() throws {
+        let home = try AgentHome()
+        defer { home.remove() }
+        let repository = try home.repository("Code/Notes")
+        let chat = home.root.appendingPathComponent("Documents/Codex/2026-08-19/make/work/audit")
+        try FileManager.default.createDirectory(at: chat.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try home.git(repository, ["worktree", "add", "-b", "codex/audit", chat.path])
+        // Nothing else leads to the repository, and Documents is not searched or watched.
+        let alone = home.discover()
+        #expect(alone.worktrees.isEmpty)
+        #expect(!alone.discoveryRoots.contains { $0.folder.path.contains("/Documents") })
+
+        let managed = home.root.appendingPathComponent(".codex/worktrees/1a2b/Notes")
+        try FileManager.default.createDirectory(at: managed.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try home.git(repository, ["worktree", "add", "-b", "codex/managed", managed.path])
+        let result = home.discover()
+        let found = try #require(result.worktrees.first { $0.branch == "codex/audit" })
+        #expect(found.source == .codex)
+        #expect(found.repositoryName == "Notes")
+        #expect(!result.discoveryRoots.contains { $0.folder.path.contains("/Documents") })
+        #expect(home.discover(disabled: [.codex]).worktrees.isEmpty)
     }
 
     @Test func otherLinkedWorktreesOfKnownRepositoriesAreIncludedUnlessSwitchedOff() throws {
@@ -159,7 +184,8 @@ struct AgentWorktreeDiscoveryTests {
         let locations = options.locations(codexHome: URL(fileURLWithPath: "/Users/a/.codex"))
         #expect(locations.roots(for: .t3Code).map(\.path) == ["/data/t3/worktrees"])
         #expect(locations.roots(for: .openCode).map(\.path) == ["/data/xdg/opencode/worktree"])
-        #expect(locations.roots(for: .grokBuild).map(\.path) == ["/Users/a/.grok/worktrees", "/Users/a/.cursor/worktrees"])
+        #expect(locations.roots(for: .grokBuild).map(\.path) == ["/Users/a/.grok/build-desktop/worktrees", "/Users/a/.grok/worktrees",
+                                                                 "/Users/a/.cursor/worktrees"])
         #expect(locations.claudeConfiguration.path == "/Users/a/.claude")
         #expect(locations.source(for: URL(fileURLWithPath: "/data/t3/worktrees/App/b"), fallback: .git) == .t3Code)
     }
@@ -179,6 +205,9 @@ struct AgentWorktreeDiscoveryTests {
         #expect(locations.source(for: URL(fileURLWithPath: "/Users/a/dev/App/.claude/worktrees/x"), fallback: .git) == .claudeCode)
         // A checkout nested inside a Claude Code worktree belongs to whatever made it.
         #expect(locations.source(for: URL(fileURLWithPath: "/Users/a/dev/App/.claude/worktrees/x/demo/Site"), fallback: .git) == .git)
+        #expect(locations.source(for: URL(fileURLWithPath: "/Users/a/Documents/Codex/2026-08-19/make/App"), fallback: .git) == .codex)
+        #expect(locations.source(for: URL(fileURLWithPath: "/Users/a/Documents/Codex/2026-08-19/App/.claude/worktrees/x"), fallback: .git) == .claudeCode)
+        #expect(locations.source(for: URL(fileURLWithPath: "/Users/a/Documents/CodexNotes/App"), fallback: .git) == .git)
         #expect(locations.source(for: URL(fileURLWithPath: "/Users/a/.cursor/worktrees-old/x"), fallback: .git) == .git)
         #expect(WorktreeLocations.claudeWorktreeRepository(for: URL(fileURLWithPath: "/r/App/.claude/worktrees/x/sub"))?.path == "/r/App")
         #expect(RepositoryIdentity.displayName(commonGitDirectory: URL(fileURLWithPath: "/r/App/.git"), fallback: "x") == "App")
