@@ -73,10 +73,17 @@ public struct WorktreeLocations: Sendable, Equatable {
     /// replacing every non-alphanumeric character of its path with `-`.
     public var claudeProjects: URL { claudeConfiguration.appendingPathComponent("projects", isDirectory: true) }
 
+    /// Where the Codex app keeps a dated folder per chat; a chat can create worktrees in its own.
+    /// Used only to label checkouts reached another way. It is never listed or watched, because
+    /// macOS asks for permission before an app reads Documents.
+    /// Only the home folder is resolved, so classifying never touches Documents itself.
+    private var codexChats: String { canonical(home) + "/Documents/Codex" }
+
     /// Roots laid out as `<root>/<repository or id>/<checkout>` or `<root>/<checkout>`.
     /// A source can have several roots, such as the folder it used before a rename.
     public var layoutRoots: [(source: WorktreeSource, root: URL)] {
         [
+            (.grokBuild, home.appendingPathComponent(".grok/build-desktop/worktrees", isDirectory: true)),
             (.grokBuild, home.appendingPathComponent(".grok/worktrees", isDirectory: true)),
             (.grokBuild, home.appendingPathComponent(".cursor/worktrees", isDirectory: true)),
             (.devin, home.appendingPathComponent(".windsurf/worktrees", isDirectory: true)),
@@ -101,6 +108,7 @@ public struct WorktreeLocations: Sendable, Equatable {
         if isWithin(path, root: canonical(codexWorktrees)) { return .codex }
         for (source, root) in layoutRoots where isWithin(path, root: canonical(root)) { return source }
         if Self.isClaudeWorktree(folder) { return .claudeCode }
+        if isWithin(path, root: codexChats) { return .codex }
         return fallback
     }
 

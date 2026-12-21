@@ -24,7 +24,7 @@ Coding agents each keep their worktrees somewhere different. Twig finds them all
 | --- | --- |
 | Codex | `~/.codex/worktrees` or `$CODEX_HOME/worktrees` |
 | Claude Code | `<repository>/.claude/worktrees`, for repositories listed in `~/.claude/projects` |
-| Grok Build (formerly Cursor) | `~/.grok/worktrees` and `~/.cursor/worktrees` |
+| Grok Build (formerly Cursor) | `~/.grok/build-desktop/worktrees`, `~/.grok/worktrees` and `~/.cursor/worktrees` |
 | Devin Desktop (formerly Windsurf) | `~/.windsurf/worktrees` |
 | Antigravity | `~/.gemini/antigravity/worktrees` |
 | Conductor | `~/conductor/workspaces` |

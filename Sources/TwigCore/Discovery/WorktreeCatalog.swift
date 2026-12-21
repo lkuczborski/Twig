@@ -127,7 +127,8 @@ public struct WorktreeCatalog: Sendable {
             if worktree.source == .repository { return worktree.with(source: source) }
             // A disabled agent stays hidden even when reached through its repository.
             guard enabled.contains(source) else { return nil }
-            if source == .codex { return worktree.with(source: source) }
+            // Codex's own folders already name the repository; a chat's worktree is named like any other.
+            if worktree.source == .codex { return worktree.with(source: source) }
             let name = RepositoryIdentity.displayName(commonGitDirectory: worktree.commonGitDirectory,
                                                       fallback: worktree.repositoryName)
             return worktree.with(repositoryName: name, source: source)
