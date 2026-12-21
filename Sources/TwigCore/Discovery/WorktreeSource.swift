@@ -74,8 +74,8 @@ public struct WorktreeLocations: Sendable, Equatable {
     public var claudeProjects: URL { claudeConfiguration.appendingPathComponent("projects", isDirectory: true) }
 
     /// Where the Codex app keeps a dated folder per chat; a chat can create worktrees in its own.
-    /// Used only to label checkouts reached another way. It is never listed or watched, because
-    /// macOS asks for permission before an app reads Documents.
+    /// Used only to label checkouts reached another way; the folder itself is never searched or
+    /// watched. Reading a checkout registered there still makes macOS ask for access to Documents.
     /// Only the home folder is resolved, so classifying never touches Documents itself.
     private var codexChats: String { canonical(home) + "/Documents/Codex" }
 
