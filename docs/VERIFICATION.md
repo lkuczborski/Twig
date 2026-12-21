@@ -1,6 +1,14 @@
 # Twig verification
 
-The records below distinguish development checks from distribution checks. The current release is v0.3, **0.3.0, build 4**. The refreshed v0.2 is **0.2.0, build 3**; the original build 2 record is retained as historical evidence.
+The records below distinguish development checks from distribution checks. The current release is v0.4, **0.4.0, build 5**. The refreshed v0.2 is **0.2.0, build 3**; the original build 2 record is retained as historical evidence.
+
+## v0.4 build 5 distribution — 21 December 2026
+
+v0.4 recognizes Grok Build desktop worktrees and worktrees made in Codex chat folders, and limits bulk deletion to the current search; see [agent worktrees and cleanup](features/agent-worktrees-and-cleanup.md). `Support/Info.plist` sets version **0.4.0**, build **5**.
+
+The release pipeline passed **195 tests in release configuration, 170 core and 25 sync**, and built both **arm64 and x86_64** with **Xcode 27.2**. The app is Developer ID signed with hardened runtime, notarized by Apple (submission `64d103ff-5e50-4644-bac3-232909795f1a`, Accepted, no issues in the log), and stapled. Signature, stapled-ticket and Gatekeeper checks passed for the staged app and for the app extracted from the final ZIP.
+
+Packaging used commit `fa19689f741110b848f4853bb91131714d19d93c`, which the annotated `v0.4` tag points to; this record is later bookkeeping. The uploaded ZIP matched its published SHA-256 checksum and was byte-identical to the verified build, and the app from the public download passed the Gatekeeper and stapled-ticket checks. The owner confirmed that the Grok Build and Codex icons look right in the menu. Producing an Intel slice does not constitute testing on Intel hardware.
 
 ## v0.3 build 4 distribution — 11 December 2026
 
