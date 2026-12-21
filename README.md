@@ -6,7 +6,7 @@
 <p align="center"><strong>Your worktrees. One shortcut away.</strong></p>
 <p align="center">A small native macOS menu-bar app that gathers the worktrees your coding agents create and gets you back to the right project in the right editor.</p>
 <p align="center">
-  <a href="https://github.com/lkuczborski/Twig/releases/download/v0.3/Twig-v0.3-macos-universal.zip">Download v0.3</a> ·
+  <a href="https://github.com/lkuczborski/Twig/releases/download/v0.4/Twig-v0.4-macos-universal.zip">Download v0.4</a> ·
   <a href="https://github.com/lkuczborski/Twig/releases">Releases</a> ·
   <a href="LICENSE">MIT License</a>
 </p>
@@ -51,13 +51,13 @@ Twig opens the project itself—including Xcode workspaces and nested project ta
 
 ## Install
 
-1. [Download Twig v0.3](https://github.com/lkuczborski/Twig/releases/download/v0.3/Twig-v0.3-macos-universal.zip).
+1. [Download Twig v0.4](https://github.com/lkuczborski/Twig/releases/download/v0.4/Twig-v0.4-macos-universal.zip).
 2. Unzip it and move **Twig.app** to **Applications**.
 3. Open Twig. The welcome window introduces your worktrees; the branch symbol stays in your menu bar.
 
 **macOS 14 or later · Apple Silicon and Intel · Developer ID signed and notarized**
 
-Twig has no Dock icon. Liquid Glass is available on macOS 26 and later; earlier versions use native translucent material. Launch at login is optional and can be changed in Settings. [SHA-256 checksum](https://github.com/lkuczborski/Twig/releases/download/v0.3/Twig-v0.3-macos-universal.zip.sha256).
+Twig has no Dock icon. Liquid Glass is available on macOS 26 and later; earlier versions use native translucent material. Launch at login is optional and can be changed in Settings. [SHA-256 checksum](https://github.com/lkuczborski/Twig/releases/download/v0.4/Twig-v0.4-macos-universal.zip.sha256).
 
 **Upgrading:** quit Twig before replacing the app in Applications. Saved discovery settings, editor choices, pins, labels, and open history are preserved, and every agent source starts turned on. Automatic updates are not yet included.
 
