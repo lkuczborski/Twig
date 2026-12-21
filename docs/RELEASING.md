@@ -13,10 +13,10 @@ Credentials stay in Keychain. Do not put passwords, certificates, private keys, 
 
 ## Build and verify
 
-Update `CFBundleShortVersionString` and `CFBundleVersion` in `Support/Info.plist`, then commit the release changes. The `v0.3` Git tag corresponds to bundle version `0.3.0`, build `4`; the `v0.2` tag to `0.2.0`, build `3`. The original v0.2 download was build `2`; the owner explicitly requested republishing v0.2 with the approved refinements. The earlier v0.1 release used Xcode 27.1; v0.2 is built with Xcode 27.2.
+Update `CFBundleShortVersionString` and `CFBundleVersion` in `Support/Info.plist`, then commit the release changes. The `v0.4` Git tag corresponds to bundle version `0.4.0`, build `5`; the `v0.3` tag to `0.3.0`, build `4`; the `v0.2` tag to `0.2.0`, build `3`. The original v0.2 download was build `2`; the owner explicitly requested republishing v0.2 with the approved refinements. The earlier v0.1 release used Xcode 27.1; v0.2 is built with Xcode 27.2.
 
 ```sh
-./script/release.sh v0.3 \
+./script/release.sh v0.4 \
   --signing-identity "Developer ID Application: Your Name (TEAMID)" \
   --notary-profile "your-keychain-profile"
 ```
