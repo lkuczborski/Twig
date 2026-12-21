@@ -34,6 +34,7 @@ These rules can miss a real merge, for example a rebase merge whose files were l
 ## Filter and deletion
 
 - The menu shows a bar with **N merged worktrees** and **Delete All…** when merged worktrees exist. A filter button with a count toggles **Show Only Merged Worktrees**; the gear menu offers the same toggle and **Delete Merged Worktrees…**.
+- While a search is active, the counts and both bulk delete actions cover only the merged worktrees that match it, and the bar's button names the number, such as **Delete 2…**. Changing the search withdraws a pending confirmation if it would hide any worktree in it.
 - Rows that are safe to delete show a trash button on hover, on selection, or in the merged filter. They also have **Delete Worktree…** in the row menu. The details window has a **Cleanup** section that explains why a worktree can or can't be deleted.
 - Every deletion asks for confirmation inline, naming the worktrees and branches. Return never confirms and Escape cancels.
 - Before deleting, Twig reads Git status again in the background. It then runs `git worktree remove` without `--force`, so Git itself refuses a dirty or locked checkout. Hooks, filesystem monitors and transports are disabled for that command. Ignored files inside the folder are removed with it, and the branch is kept. An agent folder left empty is removed with `rmdir`, but only inside a known agent location.
