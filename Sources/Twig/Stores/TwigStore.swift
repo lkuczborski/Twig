@@ -25,7 +25,9 @@ final class TwigStore {
     var errorMessage: String?
     var selectedID: String?
     var highlightedID: String?
-    var search = ""
+    var search = "" {
+        didSet { if search != oldValue { cancelDeletionOfHiddenItems() } }
+    }
     var shortcutError: String?
     @ObservationIgnored var onGlobalShortcutChange: ((GlobalShortcut?) -> String?)?
     private let scanner = WorktreeScanner()
@@ -295,8 +297,10 @@ final class TwigStore {
 
     func isSafeToDelete(_ item: ScannedWorktree) -> Bool { deletionEligibility(item).isSafe }
 
-    /// Merged worktrees in display order; observing status keeps counts current.
-    var mergedItems: [ScannedWorktree] { sortedItems.filter(isSafeToDelete) }
+    /// Merged worktrees matching the current search, in display order. Counts and bulk
+    /// deletion use this, so they never cover a worktree the search has hidden.
+    /// Observing status keeps counts current.
+    var mergedItems: [ScannedWorktree] { filteredItems.filter(isSafeToDelete) }
 
     func setListFilter(_ filter: WorktreeListFilter) {
         guard listFilter != filter else { return }
@@ -327,6 +331,12 @@ final class TwigStore {
     func cancelDeletion() {
         guard deletion?.isRunning != true else { return }
         deletion = nil
+    }
+
+    /// A new search withdraws a pending confirmation that covers worktrees it hides.
+    private func cancelDeletionOfHiddenItems() {
+        guard let deletion else { return }
+        if !Set(deletion.ids).isSubset(of: filteredItems.map(\.id)) { cancelDeletion() }
     }
 
     /// Rechecks each worktree immediately before removing it, then lets Git refuse
@@ -362,7 +372,8 @@ final class TwigStore {
         forgetPreferences(for: removedIDs)
         deletion = nil
         if !failures.isEmpty { errorMessage = failures.joined(separator: "\n") }
-        if listFilter == .merged && mergedItems.isEmpty { listFilter = .all }
+        // Merged worktrees hidden by the search still count, so the filter stays on for them.
+        if listFilter == .merged && !items.contains(where: isSafeToDelete) { listFilter = .all }
         reconcileHighlight()
         var discovery = RefreshRequest()
         discovery.worktrees = true

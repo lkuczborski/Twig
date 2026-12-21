@@ -36,7 +36,7 @@ Each row shows the icon of the agent that created it. **Settings → Agent workt
 
 ## Clean up merged worktrees
 
-Agents leave worktrees behind. Twig marks clean worktrees whose work is already in `main` or `master`, whether by fast-forward, merge commit or squash merge. The filter button next to search shows only those; delete one, or all at once with **Delete All…**, after a confirmation. Twig checks each worktree again just before removing it, Git refuses anything with uncommitted changes, branches are kept, and a repository's main checkout is never deleted. Details are in [agent worktrees and cleanup](docs/features/agent-worktrees-and-cleanup.md).
+Agents leave worktrees behind. Twig marks clean worktrees whose work is already in `main` or `master`, whether by fast-forward, merge commit or squash merge. The filter button next to search shows only those; delete one, or all at once with **Delete All…**, after a confirmation. Search first to delete only the matching ones. Twig checks each worktree again just before removing it, Git refuses anything with uncommitted changes, branches are kept, and a repository's main checkout is never deleted. Details are in [agent worktrees and cleanup](docs/features/agent-worktrees-and-cleanup.md).
 
 ## Pick up where you left off
 

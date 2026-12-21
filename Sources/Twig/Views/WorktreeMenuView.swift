@@ -115,18 +115,21 @@ struct WorktreeMenuView: View {
 
     private var mergedBar: some View {
         let merged = store.mergedItems
+        let searching = store.isSearching
+        let emptyTitle = searching ? "No matching merged worktrees" : "No merged worktrees"
         return HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(merged.isEmpty ? "No merged worktrees" : merged.count == 1 ? "1 merged worktree" : "\(merged.count) merged worktrees")
+                Text(merged.isEmpty ? emptyTitle : merged.count == 1 ? "1 merged worktree" : "\(merged.count) merged worktrees")
                     .font(.system(size: 12, weight: .semibold))
                 Text("No local changes · branches are kept").font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Button("Delete All…") { store.requestDeletion(merged) }
+            // A search narrows what is deleted, so the button names the count instead of "All".
+            Button(searching && !merged.isEmpty ? "Delete \(merged.count)…" : "Delete All…") { store.requestDeletion(merged) }
                 .controlSize(.small)
                 .disabled(merged.isEmpty || store.deletion != nil)
-                .accessibilityLabel("Delete all merged worktrees")
+                .accessibilityLabel(searching ? "Delete matching merged worktrees" : "Delete all merged worktrees")
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
         .accessibilityElement(children: .contain)
