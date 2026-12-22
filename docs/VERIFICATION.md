@@ -1,6 +1,14 @@
 # Twig verification
 
-The records below distinguish development checks from distribution checks. The current release is v0.4, **0.4.0, build 5**. The refreshed v0.2 is **0.2.0, build 3**; the original build 2 record is retained as historical evidence.
+The records below distinguish development checks from distribution checks. The current release is v0.4, **0.4.0, build 6**, which replaced the unannounced build 5. The refreshed v0.2 is **0.2.0, build 3**; the original build 2 record is retained as historical evidence.
+
+## v0.4 build 6 distribution — 22 December 2026
+
+Build 6 adds [built-in updates](ARCHITECTURE.md#updates) to v0.4 and replaces build 5 at the owner's request. Automatic checks are on by default and automatic installation is off.
+
+The release pipeline passed **195 tests in release configuration, 170 core and 25 sync**, and built both **arm64 and x86_64** with **Xcode 27.2**. The app is Developer ID signed with hardened runtime, notarized by Apple (submission `dc8af2e5-0a5a-45de-b1a6-f0677dc88442`, Accepted, no issues in the log), and stapled. Signature, stapled-ticket and Gatekeeper checks passed for the staged app and for the app extracted from the final ZIP.
+
+Packaging used commit `ce89de9bedb0f660a3e9b272bb2f065e858caafa` on `main`, which the moved `v0.4` tag points to. The public ZIP matched its checksum, the public ZIP and `appcast.xml` were byte-identical to the verified build, and both update signatures verified. A copy of the app relabelled as build 5 then found, downloaded and installed build 6 from the public GitHub feed, and passed Gatekeeper afterwards. Build 5's files and tag target were preserved locally. Producing an Intel slice does not constitute testing on Intel hardware.
 
 ## Built-in updates, development checks — 21 December 2026
 
@@ -9,7 +17,7 @@ Sparkle 2.11.0 was exercised with Developer ID signed, un-notarized copies of th
 - With automatic installation on, build 6 downloaded build 7 in the background and installed it on quit. The menu notice's **Relaunch** action also installed and reopened it.
 - With the default settings, the scheduled check opened no window and showed the new version in the menu. Choosing it closed the menu and opened Sparkle's window with the release notes; **Install Update** and **Install and Relaunch** completed the update.
 - A feed changed after signing was refused before any download, and an archive changed after signing was refused before unpacking. Both copies stayed on build 6, while an unmodified control updated.
-- The updates used Twig's real signing key. A temporary hook, not kept in the source, pressed the buttons. An update from the public GitHub feed can first be checked when a version after v0.4 build 6 is published.
+- The updates used Twig's real signing key. A temporary hook, not kept in the source, pressed the buttons. The build 6 distribution record covers the public GitHub feed.
 
 ## v0.4 build 5 distribution — 21 December 2026
 
