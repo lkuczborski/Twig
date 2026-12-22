@@ -1,6 +1,6 @@
 # Twig architecture
 
-Twig is a native macOS 14+ menu bar utility built with Swift 6, SwiftUI, and a narrow AppKit launch boundary. The app has no third-party package dependencies or network service. Discovery suggests a compatible editor from local evidence; it cannot establish which editor a person actually prefers without a saved choice.
+Twig is a native macOS 14+ menu bar utility built with Swift 6, SwiftUI, and a narrow AppKit launch boundary. Its only third-party dependency is [Sparkle](https://sparkle-project.org), which checks for and installs updates; nothing else in the app uses the network. Discovery suggests a compatible editor from local evidence; it cannot establish which editor a person actually prefers without a saved choice.
 
 ## Targets and responsibilities
 
@@ -15,6 +15,7 @@ Twig is a native macOS 14+ menu bar utility built with Swift 6, SwiftUI, and a n
 | `TwigCore/Git/GitStatusReader.swift`, `GitStatusParser.swift`, `BoundedGitProcess.swift` | Bounded local read-only Git status and merged-branch verdicts, parsed independently of discovery. |
 | `TwigCore/Git/WorktreeRemover.swift`, `Twig/Stores/WorktreeCleanup.swift` | Deletion eligibility and confirmed `git worktree remove` of merged linked worktrees. |
 | `Twig/Services/WorktreeGitStatusStore.swift` | Observable status cache, bounded parallel reads, event invalidation, and visibility cancellation. |
+| `Twig/Services/UpdateService.swift` | Sparkle updater lifecycle, its saved choices, and the update notice shown in the menu. |
 | `Twig` | Menu bar, search, worktree actions, detection details, settings, observable state, and `NSWorkspace` integration. |
 | `TwigInspect` | Read-only JSON diagnostics using the same core discovery, detection, and launch resolution. Never opens an editor or saves settings. |
 | `TwigCoreTests` | Swift Testing fixtures for discovery, detection, caching, installed apps, policy, and persistence. |
@@ -141,6 +142,12 @@ Extend the current layers rather than adding project rules to views:
 Discovery, detection, launch-policy, and persistence tests use isolated directory fixtures and do not need installed IDEs, an active Codex account, a GUI session, or Git execution. Status tests additionally create isolated Git repositories to exercise actual status behavior. Real watcher tests require access to the macOS FSEvents service; GUI launching and window visibility still require smoke testing. `TwigInspect` exposes the actual local candidates and decisions for that verification; its JSON includes paths and branch names, so review it before sharing.
 
 
+## Updates
+
+Sparkle reads `appcast.xml` from the latest GitHub release once a day. The feed, its release notes, and the download are all signed with an EdDSA key whose public half is `SUPublicEDKey` in `Support/Info.plist`; Twig refuses a feed or an archive that does not match, before unpacking it. System profiling is off, so a check sends nothing beyond an ordinary web request that names the app version.
+
+Twig has no Dock icon, so a scheduled check never opens a window. `UpdateService` shows the new version at the bottom of the menu instead, and Sparkle's window opens when the person chooses it. With automatic installation on, the update is downloaded and verified in the background, then installed when Twig quits or when the person chooses **Relaunch** in the menu. Development bundles have no feed address, which turns the updater off.
+
 ## Distribution
 
-`Support/Info.plist` defines `com.luku.Twig`, the version and build numbers, the icon, and the minimum system version. Both build workflows use `script/bundle.sh` to stage the same metadata, icon, and MIT license. The development workflow ad-hoc signs; `script/release.sh` requires a clean commit, builds both CPU architectures, Developer ID signs with hardened runtime and a secure timestamp, notarizes, staples, and validates the extracted download. Credentials stay in Keychain. The packaging script cannot publish a repository or release; publication follows verification as an independent explicit operation.
+`Support/Info.plist` defines `com.luku.Twig`, the version and build numbers, the icon, and the minimum system version. Both build workflows use `script/bundle.sh` to stage the same metadata, icon, licenses, and `Sparkle.framework`, without the XPC services that only sandboxed apps need. The development workflow ad-hoc signs; `script/release.sh` requires a clean commit, builds both CPU architectures, Developer ID signs with hardened runtime and a secure timestamp, notarizes, staples, and validates the extracted download. Credentials stay in Keychain. The packaging script cannot publish a repository or release; publication follows verification as an independent explicit operation.

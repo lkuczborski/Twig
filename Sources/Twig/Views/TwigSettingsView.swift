@@ -4,6 +4,7 @@ import TwigCore
 
 struct TwigSettingsView: View {
     @Bindable var store: TwigStore
+    let updates: UpdateService
     var showWelcome: () -> Void = {}
     @State private var codexPath = ""
     @State private var confirmRecovery = false
@@ -14,6 +15,7 @@ struct TwigSettingsView: View {
                 LoginItemSettingsView()
                 Button("Welcome to Twig…", action: showWelcome)
             }
+            UpdateSettingsSection(updates: updates)
             Section("Worktree list") {
                 Picker("Sort by", selection: Binding(
                     get: { store.preferences.sortOrder },
@@ -54,7 +56,7 @@ struct TwigSettingsView: View {
                 Button("Check Installed Editors") { Task { await store.refreshApplications() } }
             }
             Section {
-                Text("Twig runs locally. It reads project filenames and small configuration snippets, never runs project code, and doesn’t read agent conversations. Deleting a worktree always asks first and keeps its branch.")
+                Text("Twig runs locally and goes online only to check for updates. It reads project filenames and small configuration snippets, never runs project code, and doesn’t read agent conversations. Deleting a worktree always asks first and keeps its branch.")
                     .font(.caption).foregroundStyle(.secondary)
                 if let error = store.errorMessage {
                     Text(error).font(.caption).foregroundStyle(.orange).textSelection(.enabled)

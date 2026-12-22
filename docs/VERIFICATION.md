@@ -2,6 +2,15 @@
 
 The records below distinguish development checks from distribution checks. The current release is v0.4, **0.4.0, build 5**. The refreshed v0.2 is **0.2.0, build 3**; the original build 2 record is retained as historical evidence.
 
+## Built-in updates, development checks — 21 December 2026
+
+Sparkle 2.11.0 was exercised with Developer ID signed, un-notarized copies of the universal release build that used their own bundle identifier and a signed feed on `localhost`.
+
+- With automatic installation on, build 6 downloaded build 7 in the background and installed it on quit. The menu notice's **Relaunch** action also installed and reopened it.
+- With the default settings, the scheduled check opened no window and showed the new version in the menu. Choosing it closed the menu and opened Sparkle's window with the release notes; **Install Update** and **Install and Relaunch** completed the update.
+- A feed changed after signing was refused before any download, and an archive changed after signing was refused before unpacking. Both copies stayed on build 6, while an unmodified control updated.
+- The updates used Twig's real signing key. A temporary hook, not kept in the source, pressed the buttons. An update from the public GitHub feed can first be checked when a version after v0.4 build 6 is published.
+
 ## v0.4 build 5 distribution — 21 December 2026
 
 v0.4 recognizes Grok Build desktop worktrees and worktrees made in Codex chat folders, and limits bulk deletion to the current search; see [agent worktrees and cleanup](features/agent-worktrees-and-cleanup.md). `Support/Info.plist` sets version **0.4.0**, build **5**.

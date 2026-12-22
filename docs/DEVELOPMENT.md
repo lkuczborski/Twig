@@ -6,7 +6,7 @@ Twig discovers active local Codex worktrees, reads their current Git branches, a
 
 ## Run
 
-Development supports Xcode 27.1 and 27.2. CI and the release script both use Xcode 27.2. The deployment target remains macOS 14. No third-party dependencies.
+Development supports Xcode 27.1 and 27.2. CI and the release script both use Xcode 27.2. The deployment target remains macOS 14. Sparkle, the only third-party dependency, is downloaded by the first build.
 
 ```sh
 ./script/build_and_run.sh
@@ -69,7 +69,7 @@ Detection is a suggestion, not proof of your preferred editor. Explicit editor c
 | Cursor, Windsurf, Zed, Sublime, Nova, legacy Fleet configuration | Corresponding editor |
 | Elixir, Haskell, Julia, Terraform, Lua, shell, Zig, SQL, LaTeX, other source | General editor fallback |
 
-Multiple candidates remain visible so mixed repositories and monorepos can be overridden. Specialized IDE integration is URL-based; it does not require command-line launchers. Detection reads up to four directory levels with entry/content budgets and skips Git internals, dependencies, build outputs, bundles, and symlinks. No project commands, hooks, or scripts run. Twig never reads Codex conversations or credentials and has no network client.
+Multiple candidates remain visible so mixed repositories and monorepos can be overridden. Specialized IDE integration is URL-based; it does not require command-line launchers. Detection reads up to four directory levels with entry/content budgets and skips Git internals, dependencies, build outputs, bundles, and symlinks. No project commands, hooks, or scripts run. Twig never reads Codex conversations or credentials and uses the network only for updates, which are off in development builds.
 
 Preferences live in `~/Library/Application Support/Twig/preferences.json`. They are versioned and written atomically. Unreadable preferences are preserved; Settings offers an explicit recovery action that saves a backup before resetting.
 
